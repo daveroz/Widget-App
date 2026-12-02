@@ -95,6 +95,11 @@ def main():
         img = Image.open(path).convert('RGB')
         for name, box in lst:
             shapes[name] = eyes(img, box, name)
+    # neutral, after the user: the right eye the left one's mirror image (on the sheet it's a little taller, the robot
+    # glancing), across the middle between them, at the same height
+    l, r = shapes['neutral']
+    axis = (l[:, 0].max() + r[:, 0].min()) / 2
+    shapes['neutral'][1] = resample(np.stack([2 * axis - l[:, 0], l[:, 1]], 1))
     for name in ('blinklow', 'blinkhigh'):
         # the blink's line is a pixel or two thick on the sheet, its glow in the photo traced with it: as thin as the
         # sheet's own line (its lit pixels, 1% of the head's width), its slant kept; and, after the user, one line
