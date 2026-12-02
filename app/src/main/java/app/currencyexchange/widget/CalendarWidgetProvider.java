@@ -184,7 +184,8 @@ public class CalendarWidgetProvider extends AppWidgetProvider {
             String day = String.valueOf(d.getDayOfMonth());
             if (isToday) { // solid, like a button; its text has the fringe all text has
                 rv.setInt(col, "setBackgroundResource", R.drawable.cal_today); // no colour of its own since 2.26
-                rv.setImageViewBitmap(lab, TextBmp.fringed(Theme.uiBold(ctx), 9.5f * 2.5f, 0.8f, name, onTile));
+                // its day name in the same weight as the other days' (2.59; it was bold), only white
+                rv.setImageViewBitmap(lab, TextBmp.fringed(tf, 9.5f * 2.5f, 0.8f, name, onTile));
                 rv.setImageViewBitmap(num, TextBmp.fringed(tf, 13 * 2.5f, NUMBER_FILL, day, onTile));
             } else {
                 rv.setInt(col, "setBackgroundResource", 0);
