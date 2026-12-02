@@ -540,6 +540,11 @@ final class WorldScene {
                 double lit = Math.cos(Math.toRadians(d.facing[i] - sun));
                 base = lit > 0.1 ? litC : lit < -0.1 ? shadeC : l.near;
             }
+            if ((kind == LM || kind == LM_LATTICE || kind == LM_GIRDER) && d.facing[i] >= 0
+                    && Math.cos(Math.toRadians(d.facing[i] - sun)) > 0.1) {
+                // by day a landmark's faces in the sun in the references' peach (2.45), as warm as the buildings round it
+                base = Palette.mixLab(base, schemed(base, SCHEMES[0], 1.0, 0f), smoothF(6f, 16f, l.e) * (l.snow ? 0.5f : 1f));
+            }
             if (kind == LM || kind == LM_ROOF || kind == LM_LATTICE || kind == LM_GIRDER) {
                 int t = tint(base, d.hue[i], d.chroma[i]);
                 base = Scene.mix(t, base, 0.5f * smoothF(6f, 16f, l.e)); // by day half its own colour (2.39: less orange)
@@ -667,45 +672,153 @@ final class WorldScene {
         return t * t * (3 - 2 * t);
     }
 
-    /** The buildings' materials by day (2.37): their colour, its lightness ignored (each wall keeps its own). */
+    /**
+     * The buildings' colour schemes (2.45, measured in OKLCH off the user's two Miami references): as there, each
+     * building is a pair of a light and a cool colour and a detail colour between them; its faces in the sun take the
+     * light one (peach, cream, rose, butter, a warm stone, or a pale mint, aqua or lilac), its faces in shade not a darker
+     * grey but a cool colour of their own (lavender for the warm ones, teal or periwinkle for the cool), and its floors and
+     * windows the detail colour (teal or mint recesses on a peach face, mint bands on its lavender shade, peach slabs on
+     * an aqua one). Each: light hue, chroma; shade hue, chroma; detail hue, chroma; the detail's lightness against a
+     * sunlit face; a lightness step; share (of 100). The colours are the references' own; the app's final grade makes
+     * them richer, as everything in the app is.
+     */
+    private static final float[][] SCHEMES = {
+            {35f, 0.067f, 284f, 0.053f, 212f, 0.034f, -0.13f, 0.02f, 25f},   // peach, lavender shade, teal recesses
+            {34f, 0.041f, 250f, 0.036f, 178f, 0.030f, -0.12f, 0.05f, 17f},   // cream, steel-blue shade, mint
+            {350f, 0.068f, 286f, 0.055f, 198f, 0.036f, -0.13f, 0.01f, 11f},  // rose, lavender shade, aqua
+            {150f, 0.036f, 214f, 0.036f, 284f, 0.053f, -0.12f, 0.00f, 10f},  // pale mint, teal shade, lavender bands
+            {196f, 0.036f, 252f, 0.040f, 35f, 0.050f, 0.08f, -0.01f, 10f},   // aqua, steel-blue shade, peach slabs
+            {105f, 0.055f, 205f, 0.034f, 284f, 0.050f, -0.12f, 0.03f, 8f},   // butter, teal shade, lavender
+            {60f, 0.022f, 212f, 0.034f, 178f, 0.030f, -0.11f, 0.00f, 10f},   // warm stone, teal shade, mint
+            {300f, 0.045f, 280f, 0.075f, 212f, 0.034f, -0.12f, -0.02f, 9f}};  // lilac, periwinkle shade, teal
 
     /**
-     * {@code col} taking the hue and colour of the material {@code mat} at its own lightness, {@code k} of the way,
-     * then {@code jit} lighter or darker (a share).
+     * The schemes' colour against the references' own: the app's saturation is its own (richer than their flat pastel,
+     * after the user), so the schemes keep the references' hues and lightness steps at the app's strength: its faces
+     * in shade and the details as rich as the app's shade was, its sunlit faces as its sunlit faces were (a soft peach,
+     * not salmon: 2.39 took the orange out).
      */
-    /**
-     * The building colour families (2.45, from the user's references, measured in OKLCH): hue, chroma, lightness step,
-     * share (of 100): lavender, peach, aqua glass, mint, butter, rose, near white.
-     */
-    private static final float[][] FAMILIES = {
-            {290f, 0.050f, -0.01f, 25f}, {38f, 0.058f, 0.03f, 19f}, {222f, 0.046f, -0.02f, 18f}, {188f, 0.034f, 0.00f, 9f},
-            {95f, 0.046f, 0.02f, 11f}, {355f, 0.044f, 0.01f, 9f}, {0f, 0.000f, 0.05f, 9f}};
+    private static final float SCHEME_C = 1.35f, SCHEME_C_LIT = 0.95f;
 
-    private static float[] family(int pick) {
+    private static float[] scheme(int pick) {
         float acc = 0;
-        for (float[] f : FAMILIES) {
-            acc += f[3];
+        for (float[] f : SCHEMES) {
+            acc += f[8];
             if (pick < acc) return f;
         }
-        return FAMILIES[0];
+        return SCHEMES[0];
     }
 
     /**
-     * A face's colour in its building's family (2.45): in OKLab, its own colour's chroma eased by day and the family's
-     * hue added, {@code k} strong (the same hue at every hour, weaker away from full day), its lightness a step and a
-     * jitter off; its light and shade kept (the lightness is its face's own).
+     * A face's colour away from full day (the low sun, dusk, night): the palette's own colour for it with its
+     * building's light hue laid over it, {@code k} strong, a little lighter or darker ({@code jit}), so a building keeps
+     * its colour at every hour, subtler than by day.
      */
-    private static int tinted(int col, float[] fam, float k, float dayF, float jit) {
+    private static int tinted(int col, float[] sc, float k, float jit) {
         float[] lab = Palette.lab(col);
-        double hr = Math.toRadians(fam[0]);
-        float keep = 1f - 0.4f * dayF;
-        float L = lab[0] * (1f + jit) + fam[2] * k * dayF;
-        float a = lab[1] * keep + (float) (fam[1] * Math.cos(hr)) * k;
-        float b = lab[2] * keep + (float) (fam[1] * Math.sin(hr)) * k;
-        if (fam[1] == 0f) { a = lab[1] * (1f - 0.55f * k * dayF); b = lab[2] * (1f - 0.55f * k * dayF); } // near white: paler
+        double hr = Math.toRadians(sc[0]);
+        float C = sc[1] * 0.8f;
+        float L = lab[0] * (1f + jit) + sc[7] * k * 0.5f;
+        float a = lab[1] + (float) (C * Math.cos(hr)) * k;
+        float b = lab[2] + (float) (C * Math.sin(hr)) * k;
         return Palette.rgb(Math.max(0f, Math.min(0.97f, L)), a, b);
     }
 
+    /**
+     * By full day: a face at the palette's lightness for it ({@code base}), in its scheme's light or shade colour, or one
+     * turned edge-on to the sun between them the short way round the hue circle (peach to lavender through rose, never
+     * through grey).
+     */
+    private static int schemed(int base, float[] sc, double lit, float jit) {
+        float L = Math.max(0f, Math.min(0.95f, Palette.lab(base)[0] * (1f + jit) + sc[7]));
+        if (lit > 0.1) return Palette.fromLch(L, sc[1] * SCHEME_C_LIT, sc[0]);
+        if (lit < -0.1) return Palette.fromLch(L, sc[3] * SCHEME_C, sc[2]);
+        float dh = ((sc[2] - sc[0] + 540f) % 360f) - 180f;
+        return Palette.fromLch(L, (sc[1] * SCHEME_C_LIT + sc[3] * SCHEME_C) / 2f, (sc[0] + dh / 2f + 360f) % 360f);
+    }
+
+    /** How far apart a wall's floors are on screen, in pixels, once merged (up to three) where too fine. */
+    private static float floorPitch(float hpx, float hm) {
+        int floors = (int) (hm / 3.3f);
+        if (floors < 2) return 0f;
+        int n = 1;
+        while (n < 3 && hpx / floors * n < 2.6f) n++;
+        return hpx / floors * n;
+    }
+
+    /**
+     * The detail colour on a face ({@code face}): where its floors are big enough to read, the scheme's detail colour
+     * (teal recesses on a peach face, mint bands on its lavender shade); where they're only a few pixels apart, a deeper
+     * or lighter tone of the face's own colour, since fine stripes of two far-apart colours blend to grey to the eye.
+     */
+    private static int detail(int face, float[] sc, double lit, float pitch) {
+        float[] f = Palette.lch(face);
+        float dl = lit > 0.1 ? sc[6] : lit < -0.1 ? 0.07f : (sc[6] + 0.07f) / 2f;
+        int own = Palette.fromLch(Math.max(0f, Math.min(0.95f, f[0] + (lit > 0.1 ? -0.08f : 0.05f))), f[1], f[2]);
+        int other = Palette.fromLch(Math.max(0f, Math.min(0.95f, f[0] + dl)), sc[5] * SCHEME_C, sc[4]);
+        return Palette.mixLab(own, other, smoothF(3.5f, 8f, pitch));
+    }
+
+    /**
+     * A wall's floors and windows by day (2.45, after the references, whose every building shows its storeys): balcony
+     * slabs over recessed bands, thin bands under each floor, or a grid of windows, by the building ({@code type} 0, 1,
+     * 2), in its detail colour, at a floor every 3.3 m and a bay every 3.2 m; merged up to three floors where too fine to
+     * see and left out where even that is (the far city is flat, as the references' far towers), the ground floor left
+     * whole. Drawn as one path, its colour melting up the wall as the wall's does.
+     */
+    private static void facade(Canvas c, Paint p, Path path, float ax, float ay, float bx, float by, float atx, float aty,
+                               float btx, float bty, float wm, float hm, int type, int detFoot, int detHead, float footY,
+                               float topY) {
+        int floors = (int) (hm / 3.3f);
+        if (floors < 2) return;
+        float hpx = ((ay - aty) + (by - bty)) / 2f, wpx = Math.abs(bx - ax);
+        if (hpx < 4f || wpx < 3f) return;
+        float pitch = floorPitch(hpx, hm);
+        if (pitch < 2.2f) return;
+        int n = Math.max(1, Math.round(pitch * floors / hpx));
+        int rows = floors / n;
+        if (rows < 2) return;
+        int bays = Math.max(1, (int) (wm / 3.2f)), m = 1;
+        if (type == 2) {
+            while (m < 3 && wpx / bays * m < 3f) m++;
+            if (wpx / bays * m < 2.6f) type = 1; // windows too fine to show: bands
+        }
+        int cols = Math.max(1, bays / m);
+        path.reset();
+        int quads = 0;
+        float fl = 3.3f * n / hm; // a (merged) floor, as a share of the height
+        for (int r = 1; r < rows && quads < 1500; r++) {
+            float base = r * fl;
+            if (type == 2) {
+                float v0 = base + 0.26f * fl, v1 = base + 0.78f * fl;
+                for (int b = 0; b < cols && quads < 1500; b++, quads++) {
+                    float u0 = (b + 0.14f) / cols, u1 = (b + 0.86f) / cols;
+                    quad(path, ax, ay, bx, by, atx, aty, btx, bty, u0, u1, v0, v1);
+                }
+            } else {
+                float v0 = base + (type == 0 ? 0.18f : 0.66f) * fl, v1 = base + (type == 0 ? 0.62f : 0.9f) * fl;
+                float in = Math.min(0.06f, 1f / Math.max(wpx, 1f));
+                quad(path, ax, ay, bx, by, atx, aty, btx, bty, type == 0 ? in : 0f, type == 0 ? 1f - in : 1f, v0, Math.min(v1, 0.98f));
+                quads++;
+            }
+        }
+        p.setShader(new LinearGradient(0, footY, 0, topY, detFoot, detHead, Shader.TileMode.CLAMP));
+        c.drawPath(path, p);
+        p.setShader(null);
+    }
+
+    /** Adds to {@code path} the part of a wall between {@code u0..u1} along it and {@code v0..v1} up it. */
+    private static void quad(Path path, float ax, float ay, float bx, float by, float atx, float aty, float btx, float bty,
+                             float u0, float u1, float v0, float v1) {
+        float x0 = ax + (bx - ax) * u0, x1 = ax + (bx - ax) * u1;
+        float yb0 = ay + (by - ay) * u0, yb1 = ay + (by - ay) * u1;
+        float yt0 = aty + (bty - aty) * u0, yt1 = aty + (bty - aty) * u1;
+        path.moveTo(x0, yb0 + (yt0 - yb0) * v0);
+        path.lineTo(x1, yb1 + (yt1 - yb1) * v0);
+        path.lineTo(x1, yb1 + (yt1 - yb1) * v1);
+        path.lineTo(x0, yb0 + (yt0 - yb0) * v1);
+        path.close();
+    }
 
     /**
      * A face of ironwork (2.32; the Eiffel Tower's lattice, which its model gives as a see-through texture): a faint fill
@@ -816,19 +929,22 @@ final class WorldScene {
                 int ti = wi[b]; wi[b] = wi[b - 1]; wi[b - 1] = ti;
             }
         }
-        // each building its own colour family (2.45, after the user's references: lavender, peach, aqua, mint, butter,
-        // rose or near white), as its footprint picks it, the same at every hour: strongest by day, subtler in the low
-        // sun, at dusk and at night, so the city's variety is the same all day; and a little lighter or darker
+        // each building its own colour scheme (2.45, after the user's references), as its footprint picks it, the same
+        // at every hour: by full day its light colour on its faces in the sun, its own cool colour on those in shade and
+        // its floors and windows in its detail colour; in the low sun, at dusk and at night its light hue, subtler, over
+        // the palette's colours, so the city's variety is the same all day; and a little lighter or darker
         float dayF = smoothF(6f, 16f, l.e) * (l.snow ? 0.5f : 1f);
         int hsh = (int) (s[0] * 73856093) ^ (int) (s[1] * 19349663) ^ n * 83492791;
-        float[] fam = family(Math.floorMod(hsh, 100));
-        float jit = (Math.floorMod(hsh >> 8, 1000) / 1000f * 2f - 1f) * (0.03f + 0.04f * dayF);
+        float[] sc = scheme(Math.floorMod(hsh, 100));
+        int type = Math.floorMod(hsh >> 16, 100) < 50 ? 0 : Math.floorMod(hsh >> 16, 100) < 80 ? 1 : 2;
+        float jit = (Math.floorMod(hsh >> 8, 1000) / 1000f * 2f - 1f) * (0.03f + 0.03f * dayF);
         float famK = (0.35f + 0.65f * dayF) * (1f - 0.25f * l.night);
         for (int a = 0; a < cnt; a++) {
             int i = wi[a], j = (i + 1) % n;
             double lit = Math.cos(Math.toRadians(wf[a] - sun));
-            int base = lit > 0.1 ? litC : lit < -0.1 ? shadeC : l.near;
-            base = tinted(base, fam, famK, dayF, jit);
+            int pal = lit > 0.1 ? litC : lit < -0.1 ? shadeC : l.near;
+            int base = tinted(pal, sc, famK, jit);
+            if (dayF > 0f) base = Palette.mixLab(base, schemed(pal, sc, lit, jit), dayF);
             int col = Scene.mix(base, farHaze, fog);
             float ax = (s[2 * i] - x0) * k, ay = s[2 * i + 1] * k, bx = (s[2 * j] - x0) * k, by = s[2 * j + 1] * k;
             float atx = ax, aty = top[i] * k, btx = bx, bty = top[j] * k;
@@ -840,20 +956,40 @@ final class WorldScene {
             path.close();
             p.setColor(col);
             float up = CITY_UP * lights * (1f - 0.7f * clamp(fog / 0.4f));
+            boolean melt = false;
+            float footY = (ay + by) / 2, topY = (aty + bty) / 2;
+            int footTo = 0, headTo = 0;
             if (up > 0.01f) { // lit from the street at night: warm at its foot, fading out 60% of the way up
-                float footY = (ay + by) / 2, dyA = Math.max(footY / k - hzr, 0.25f);
+                float dyA = Math.max(footY / k - hzr, 0.25f);
                 float fadeY = (hzr - (Math.min(FADE_MAX, Math.max(10f, 0.6f * hm)) - hc) * dyA / hc) * k;
                 if (footY - fadeY > 1f) p.setShader(new LinearGradient(0, footY, 0, fadeY, screen(col, FLOOD, up), col, Shader.TileMode.CLAMP));
-            } else if (dayF > 0.05f && (ay + by) / 2 - (aty + bty) / 2 > 3f) {
+            } else if (dayF > 0.05f && footY - topY > 3f) {
                 // by day its colour melts up the wall (2.45, after the references): a little cooler and deeper at its
                 // foot, lighter towards its top in the sky's light
-                float footY = (ay + by) / 2, topY = (aty + bty) / 2;
-                int foot = Scene.mix(col, Scene.mix(shadeC, farHaze, fog), 0.16f * dayF);
-                int head = Scene.mix(col, Scene.mix(0xFFFFF6EE, farHaze, fog), 0.14f * dayF);
-                p.setShader(new LinearGradient(0, footY, 0, topY, foot, head, Shader.TileMode.CLAMP));
+                melt = true;
+                footTo = Scene.mix(shadeC, farHaze, fog);
+                headTo = Scene.mix(0xFFFFF6EE, farHaze, fog);
+                p.setShader(new LinearGradient(0, footY, 0, topY, Scene.mix(col, footTo, 0.16f * dayF),
+                        Scene.mix(col, headTo, 0.14f * dayF), Shader.TileMode.CLAMP));
             }
             c.drawPath(path, p);
             p.setShader(null);
+            if (melt && hm > 7f) { // its floors and windows, by day
+                float pitch = floorPitch(((ay - aty) + (by - bty)) / 2f, hm);
+                float amt = dayF * (1f - clamp(fog / 0.45f)) * smoothF(2.2f, 3.4f, pitch);
+                if (amt > 0.05f) {
+                    int det = Scene.mix(col, Scene.mix(detail(base, sc, lit, pitch), farHaze, fog), amt);
+                    float wm = (float) Math.hypot(X[j] - X[i], Z[j] - Z[i]);
+                    facade(c, p, path, ax, ay, bx, by, atx, aty, btx, bty, wm, hm, type,
+                            Scene.mix(det, footTo, 0.16f * dayF), Scene.mix(det, headTo, 0.14f * dayF), footY, topY);
+                    path.reset();
+                    path.moveTo(ax, ay);
+                    path.lineTo(bx, by);
+                    path.lineTo(btx, bty);
+                    path.lineTo(atx, aty);
+                    path.close();
+                }
+            }
             if (glow != null) glow.drawPath(path, clear);
             if (mask != null) mask.drawPath(path, clear);
             if (depth != null) { // this wall at its own distance (its middle on the ground)
@@ -876,7 +1012,9 @@ final class WorldScene {
             path.moveTo((s[0] - x0) * k, top[0] * k);
             for (int i = 1; i < n; i++) path.lineTo((s[2 * i] - x0) * k, top[i] * k);
             path.close();
-            p.setColor(Scene.mix(tinted(roofC, fam, famK * 0.6f, dayF, jit), farHaze, fog));
+            int roof = tinted(roofC, sc, famK * 0.6f, jit);
+            if (dayF > 0f) roof = Palette.mixLab(roof, Palette.mixLab(roofC, schemed(roofC, sc, 1.0, jit), 0.6f), dayF);
+            p.setColor(Scene.mix(roof, farHaze, fog));
             c.drawPath(path, p);
             if (glow != null) glow.drawPath(path, clear);
             if (mask != null) mask.drawPath(path, clear);

@@ -133,9 +133,11 @@ final class Palette {
      * day: sunlit faces peach-cream, the body a soft lilac, faces in shade lavender-periwinkle, the streets a lavender
      * grey, trees and palms periwinkle-violet, edges a pale pink, the far city a lavender haze. Lighter than 2.33's day
      * (airy, as the references) but with more spread between sun and shade than their flat colour, and their colour kept
-     * a little under theirs since the final grade adds a third.
+     * a little under theirs since the final grade adds a third. Since 2.45 the faces in shade as light against the sunlit
+     * ones as the references' (about 0.18 darker in OKLab, not 0.3: a coloured lavender shade rather than a deep one),
+     * the body between.
      */
-    private static final float[] PASTEL_L = {1.0f, 1.16f, 0.9f, 0.66f, 0.76f, 0.64f, 1.18f};
+    private static final float[] PASTEL_L = {1.0f, 1.16f, 1.0f, 0.84f, 0.76f, 0.64f, 1.18f};
     private static final float[] PASTEL_H = {305f, 48f, 330f, 282f, 285f, 280f, 15f};
     private static final float[] PASTEL_C = {0.04f, 0.05f, 0.034f, 0.066f, 0.04f, 0.09f, 0.035f};
 
@@ -213,6 +215,14 @@ final class Palette {
         float[] lab = lab(c);
         float h = (float) Math.toDegrees(Math.atan2(lab[2], lab[1]));
         return new float[]{lab[0], (float) Math.hypot(lab[1], lab[2]), h < 0 ? h + 360 : h};
+    }
+
+    /** {@code a} to {@code b}, {@code t} of the way, in OKLab (no grey or green on the way). */
+    static int mixLab(int a, int b, float t) {
+        if (t <= 0f) return a;
+        if (t >= 1f) return b;
+        float[] x = lab(a), y = lab(b);
+        return rgb(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t);
     }
 
     static int fromLch(float L, float C, float h) {
