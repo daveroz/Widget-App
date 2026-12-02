@@ -545,7 +545,7 @@ final class WorldScene {
                     && Math.cos(Math.toRadians(d.facing[i] - sun)) > 0.1) {
                 // by day a landmark's faces in the sun in the references' peach (2.45), as warm as the buildings round
                 // it; softer in rain or under full cloud, with no sun on them
-                base = Palette.mixLab(base, schemed(base, SCHEMES[0], 1.0, 0f, 0f),
+                base = Palette.mixLab(base, schemed(base, DAY_SCHEMES[0], 1.0, 0f, 0f),
                         smoothF(6f, 16f, l.e) * (l.snow ? 0.5f : 1f) * (1f - 0.5f * l.diffuse));
             }
             if (kind == LM || kind == LM_ROOF || kind == LM_LATTICE || kind == LM_GIRDER) {
@@ -704,13 +704,38 @@ final class WorldScene {
      */
     private static final float SCHEME_C = 1.35f, SCHEME_C_LIT = 0.95f;
 
-    private static float[] scheme(int pick) {
+    private static int scheme(int pick) {
         float acc = 0;
-        for (float[] f : SCHEMES) {
-            acc += f[8];
-            if (pick < acc) return f;
+        for (int i = 0; i < SCHEMES.length; i++) {
+            acc += SCHEMES[i][8];
+            if (pick < acc) return i;
         }
-        return SCHEMES[0];
+        return 0;
+    }
+
+    /**
+     * By full day the schemes drawn {@link #DAY_SAME} of the way (in OKLab, so no grey on the way) to one shared scheme,
+     * the references' own peach in the sun, lavender in shade and teal recesses (2.52, after the user: the city more of
+     * a piece, each building only a little its own); at dusk and night the schemes as they are, subtler.
+     */
+    private static final float DAY_SAME = 0.6f;
+    private static final float[] SHARED = {35f, 0.062f, 284f, 0.055f, 212f, 0.034f, -0.13f, 0.02f};
+    private static final float[][] DAY_SCHEMES = new float[SCHEMES.length][];
+
+    static {
+        for (int i = 0; i < SCHEMES.length; i++) {
+            float[] o = SCHEMES[i], d = o.clone();
+            for (int k = 0; k < 6; k += 2) { // light, shade and detail: each hue and colour
+                double h1 = Math.toRadians(o[k]), h2 = Math.toRadians(SHARED[k]);
+                double a = o[k + 1] * Math.cos(h1) * (1 - DAY_SAME) + SHARED[k + 1] * Math.cos(h2) * DAY_SAME;
+                double b = o[k + 1] * Math.sin(h1) * (1 - DAY_SAME) + SHARED[k + 1] * Math.sin(h2) * DAY_SAME;
+                d[k] = (float) ((Math.toDegrees(Math.atan2(b, a)) + 360) % 360);
+                d[k + 1] = (float) Math.hypot(a, b);
+            }
+            d[6] = o[6] + (SHARED[6] - o[6]) * DAY_SAME; // the detail's lightness step
+            d[7] = o[7] + (SHARED[7] - o[7]) * DAY_SAME; // the building's own lightness step
+            DAY_SCHEMES[i] = d;
+        }
     }
 
     /**
@@ -955,9 +980,10 @@ final class WorldScene {
         // the palette's colours, so the city's variety is the same all day; and a little lighter or darker
         float dayF = smoothF(6f, 16f, l.e) * (l.snow ? 0.5f : 1f);
         int hsh = (int) (s[0] * 73856093) ^ (int) (s[1] * 19349663) ^ n * 83492791;
-        float[] sc = scheme(Math.floorMod(hsh, 100));
+        int si = scheme(Math.floorMod(hsh, 100));
+        float[] sc = SCHEMES[si], sd = DAY_SCHEMES[si];
         int type = Math.floorMod(hsh >> 16, 100) < 50 ? 0 : Math.floorMod(hsh >> 16, 100) < 80 ? 1 : 2;
-        float jit = (Math.floorMod(hsh >> 8, 1000) / 1000f * 2f - 1f) * (0.03f + 0.03f * dayF);
+        float jit = (Math.floorMod(hsh >> 8, 1000) / 1000f * 2f - 1f) * 0.03f; // by day no wider (2.52: it was twice that)
         float famK = (0.35f + 0.65f * dayF) * (1f - 0.25f * l.night);
         float wk = l.wet * (0.4f + 0.6f * dayF);
         for (int a = 0; a < cnt; a++) {
@@ -966,7 +992,7 @@ final class WorldScene {
             int pal = lit > 0.1 ? litC : lit < -0.1 ? shadeC : l.near;
             if (l.soften > 0f) pal = Palette.mixLab(pal, l.near, l.soften); // soft light: sun and shade nearer
             int base = tinted(pal, sc, famK, jit);
-            if (dayF > 0f) base = Palette.mixLab(base, schemed(pal, sc, lit, jit, l.soften), dayF);
+            if (dayF > 0f) base = Palette.mixLab(base, schemed(pal, sd, lit, jit, l.soften), dayF);
             base = weather(base, l, wk);
             int col = Scene.mix(base, farHaze, fog);
             float ax = (s[2 * i] - x0) * k, ay = s[2 * i + 1] * k, bx = (s[2 * j] - x0) * k, by = s[2 * j + 1] * k;
@@ -1001,7 +1027,7 @@ final class WorldScene {
                 float pitch = floorPitch(((ay - aty) + (by - bty)) / 2f, hm);
                 float amt = dayF * (1f - clamp(fog / 0.45f)) * smoothF(2.2f, 3.4f, pitch);
                 if (amt > 0.05f) {
-                    int det = Scene.mix(col, Scene.mix(weather(detail(base, sc, lit, pitch), l, wk), farHaze, fog), amt);
+                    int det = Scene.mix(col, Scene.mix(weather(detail(base, sd, lit, pitch), l, wk), farHaze, fog), amt);
                     float wm = (float) Math.hypot(X[j] - X[i], Z[j] - Z[i]);
                     facade(c, p, path, ax, ay, bx, by, atx, aty, btx, bty, wm, hm, type,
                             Scene.mix(det, footTo, 0.16f * dayF), Scene.mix(det, headTo, 0.14f * dayF), footY, topY);
@@ -1036,7 +1062,7 @@ final class WorldScene {
             for (int i = 1; i < n; i++) path.lineTo((s[2 * i] - x0) * k, top[i] * k);
             path.close();
             int roof = tinted(roofC, sc, famK * 0.6f, jit);
-            if (dayF > 0f) roof = Palette.mixLab(roof, Palette.mixLab(roofC, schemed(roofC, sc, 1.0, jit, l.soften), 0.6f), dayF);
+            if (dayF > 0f) roof = Palette.mixLab(roof, Palette.mixLab(roofC, schemed(roofC, sd, 1.0, jit, l.soften), 0.6f), dayF);
             p.setColor(Scene.mix(weather(roof, l, wk), farHaze, fog));
             c.drawPath(path, p);
             if (glow != null) glow.drawPath(path, clear);
