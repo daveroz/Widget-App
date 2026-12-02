@@ -95,18 +95,26 @@ def main():
         img = Image.open(path).convert('RGB')
         for name, box in lst:
             shapes[name] = eyes(img, box, name)
-            if name.startswith('blink'):
-                # the blink's line is a pixel or two thick on the sheet, its glow in the photo traced with it: as thin
-                # as the sheet's own line (its lit pixels, 1% of the head's width), its slant kept
-                for e in shapes[name]:
-                    k = np.polyfit(e[:, 0], e[:, 1], 1)
-                    mid = np.polyval(k, e[:, 0])
-                    e[:, 1] = mid + (e[:, 1] - mid) * (0.010 / np.ptp(e[:, 1] - mid))
-                    # and its two halves meet in the middle, one line as on the sheet
-                    outer = e[:, 0].min() if e[:, 0].mean() < 0 else e[:, 0].max()
-                    inner = e[:, 0].max() if e[:, 0].mean() < 0 else e[:, 0].min()
-                    e[:, 0] = outer + (e[:, 0] - outer) * ((0.0 - outer) / (inner - outer))
-            print(name, ' '.join('w %.3f h %.3f' % tuple(np.ptp(e, 0)) for e in shapes[name]))
+    for name in ('blinklow', 'blinkhigh'):
+        # the blink's line is a pixel or two thick on the sheet, its glow in the photo traced with it: as thin as the
+        # sheet's own line (its lit pixels, 1% of the head's width), its slant kept; and, after the user, one line
+        # exactly as long as the open eyes are across (from the left eye's outer edge to the right one's), its two
+        # halves overlapping a little in the middle so it reads as one
+        left_edge, right_edge = shapes['neutral'][0][:, 0].min(), shapes['neutral'][1][:, 0].max()
+        both = np.vstack(shapes[name])
+        k = np.polyfit(both[:, 0], both[:, 1], 1)  # one slant for the whole line, so its halves meet without a step
+        for e, outer_to in zip(shapes[name], (left_edge, right_edge)):
+            dev = e[:, 1] - np.polyval(k, e[:, 0])
+            dev *= 0.010 / np.ptp(dev)
+            left = e[:, 0].mean() < 0
+            outer, inner = (e[:, 0].min(), e[:, 0].max()) if left else (e[:, 0].max(), e[:, 0].min())
+            inner_to = 0.008 if left else -0.008
+            e[:, 0] = outer_to + (e[:, 0] - outer) * ((inner_to - outer_to) / (inner - outer))
+            # a clean pill along the same slant (the traced line's ripples, a pixel's, gone): its edges 0.005 off the
+            # middle, its ends round
+            r = 0.005
+            xe = np.clip(e[:, 0], e[:, 0].min() + r, e[:, 0].max() - r)
+            e[:, 1] = np.polyval(k, e[:, 0]) + np.sign(dev) * np.sqrt(np.maximum(0.0, r * r - (e[:, 0] - xe) ** 2))
     # made from them: a wink (the happy left eye, the neutral right one); asleep (the low blink)
     shapes['wink'] = [shapes['happy'][0], shapes['neutral'][1]]
     shapes['asleep'] = shapes['blinklow']

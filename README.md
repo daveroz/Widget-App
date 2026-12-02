@@ -66,7 +66,8 @@ Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab ba
   themselves, others' photos, aren't in the repository), so every size, slant, rounded corner, dome and bowl and where
   the eyes sit are the sheets' own; a wink (the happy left eye, the neutral right one) and asleep (the low blink's line)
   are made from them. The eyes morph from one expression to the next point by point; they blink as the robot does,
-  both squeezing into one long line and opening again (now and then twice), and glance about at rest; they're happy as
+  both squeezing into one line and opening again (now and then twice; the line, after the user, one whole line exactly
+  as long as the open eyes are across, from the left eye's outer edge to the right one's), and glance about at rest; they're happy as
   the app opens, wink at a new tab, focus looking up and aside while you type the fee or the converter's amount or
   while the data comes in, are happy when it's saved or done, in glee at a new city or currency, and in the converter
   unimpressed at nothing typed, skeptical with no rate yet, in awe at a million or more, in glee at a result, scared

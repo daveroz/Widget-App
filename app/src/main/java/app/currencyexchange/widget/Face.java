@@ -307,6 +307,8 @@ final class Face extends View {
         // the look: the eyes shift a little (in head widths)
         float ox = w / 2f + lookX * 0.045f * s, oy = h / 2f + lookY * 0.035f * s;
         float[][] blinkTo = blink > 0f ? looks.get("blinklow") : null;
+        // both eyes one shape, painted once: where they meet (the blink's one line) there's no seam
+        path.reset();
         for (int side = 0; side < 2; side++) {
             float[] e = cur[side];
             // a blink: both eyes squeeze into the robot's one long line, at their own height
@@ -319,7 +321,6 @@ final class Face extends View {
                 cy /= n;
                 by /= n;
             }
-            path.reset();
             for (int i = 0; i <= n; i++) {
                 int k = (i % n) * 2, k2 = ((i + 1) % n) * 2;
                 float x1 = e[k], y1 = e[k + 1], x2 = e[k2], y2 = e[k2 + 1];
@@ -337,7 +338,7 @@ final class Face extends View {
                 else path.quadTo(px1, py1, mx, my);
             }
             path.close();
-            c.drawPath(path, paint);
         }
+        c.drawPath(path, paint);
     }
 }
