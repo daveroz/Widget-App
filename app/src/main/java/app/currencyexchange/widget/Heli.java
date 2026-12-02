@@ -19,8 +19,8 @@ import java.util.Random;
  *
  * It flies as a helicopter does, never bobbing: steady in height (climbing or descending slowly, if at all), its nose
  * down as it flies on, banking into its turns, lifting its nose to slow down and dipping it to speed up. Each city has
- * its own pass every couple of minutes: straight across, a long banked curve, or a stop to hover, turn on the spot and
- * fly back the way it came.
+ * its own pass, as often as the plane in the distance (every 46 to 80 s, since 2.58): straight across, a long banked
+ * curve, or a stop to hover, turn on the spot and fly back the way it came. A pass starts and ends out of sight.
  */
 final class Heli {
     private Heli() {}
@@ -119,13 +119,33 @@ final class Heli {
         int kind; // 0 straight across, 1 a banked curve, 2 a stop to hover and turn back
         float dir, yaw0, turn, v0, climb, T, D, Y, X0, Z0, tRef, xRef;
         float tDecel, tHover, tTurn, tAccel;
+        // 2.58: when it has left the screen (its pass ends only then), and how often it comes (as often as the plane)
+        float end, period, phase;
+        boolean fade; // still in sight at the longest a pass may last: it fades out instead (no city is like that)
+    }
+
+    private static final java.util.HashMap<String, Flight> FLIGHTS = new java.util.HashMap<>();
+    private static final float LONGEST = 40f;
+
+    /** The city's pass, worked out once for each size of cell. */
+    static Flight flight(long seed, float w, float h, float px) {
+        String key = seed + "|" + w + "|" + h + "|" + px;
+        synchronized (FLIGHTS) {
+            Flight fl = FLIGHTS.get(key);
+            if (fl == null) {
+                if (FLIGHTS.size() > 64) FLIGHTS.clear();
+                fl = plan(seed, w, h, px);
+                FLIGHTS.put(key, fl);
+            }
+            return fl;
+        }
     }
 
     private static final float G = 9.81f, DT = 0.05f;
     private static final float TD = 7f, TA = 7f, HOLD = 1.6f, TURN = 4.6f; // slowing, holding, turning, speeding up (s)
 
     /** The pass a city's helicopter flies (the same every time for the same city and cell). */
-    static Flight flight(long seed, float w, float h, float px) {
+    private static Flight plan(long seed, float w, float h, float px) {
         Random r = new Random(seed ^ 0x4E11CL);
         Flight fl = new Flight();
         boolean right = r.nextBoolean();
@@ -164,12 +184,58 @@ final class Heli {
             fl.tRef = fl.tHover;
             fl.T = fl.tAccel + TA / 2f + (half + margin + Math.abs(fl.xRef)) / fl.v0 + 3f;
         }
-        // where it starts, so that at tRef it is at xRef, D ahead
-        float[] s = new float[3];
-        integrate(fl, fl.tRef, s);
-        fl.X0 = fl.xRef - s[0];
-        fl.Z0 = fl.D - s[1];
+        // where it starts, so that at tRef it is at xRef, D ahead; and when it has flown out of sight (2.58: the pass
+        // ended at a set time, and a curve away into the distance, slowing on screen as it went, could still be in sight
+        // then and vanish). A curve that would take too long to leave turns less.
+        for (int tries = 0; ; tries++) {
+            float[] s = new float[3];
+            integrate(fl, fl.tRef, s);
+            fl.X0 = fl.xRef - s[0];
+            fl.Z0 = fl.D - s[1];
+            fl.end = leaves(fl, w, h);
+            if (fl.end > 0f || fl.kind != 1 || tries >= 3) break;
+            fl.turn *= 0.6f;
+        }
+        if (fl.end < 0f) {
+            fl.end = LONGEST;
+            fl.fade = true;
+        }
+        // as often as the plane in the distance: every 46 to 80 s (2.58; it was every 95 to 165 s), and never so soon
+        // that a pass would start before the last has gone
+        Random rt = new Random(seed ^ 0x4E11L);
+        fl.period = Math.max(46 + rt.nextInt(34), fl.end + 6f);
+        fl.phase = rt.nextFloat() * fl.period;
         return fl;
+    }
+
+    /** Whether it is out of the cell at (x, y) on screen, {@code z} metres off: the whole of it, rotor and tail. */
+    private static boolean outside(float x, float y, float z, float w, float h) {
+        float r = 6.5f * 1.2f * w / z + 2f;
+        return x + r < 0f || x - r > w || y + r < 0f || y - r > h;
+    }
+
+    /** When, after its middle, it has flown out of the cell; -1 if not within the longest a pass may last. */
+    private static float leaves(Flight fl, float w, float h) {
+        float focal = 1.2f * w, x = 0f, z = 0f;
+        int n = (int) (LONGEST / DT);
+        for (int i = 0; i < n; i++) {
+            float tm = (i + 0.5f) * DT, v = speed(fl, tm), a = heading(fl, tm);
+            x += v * (float) Math.cos(a) * DT;
+            z += v * (float) Math.sin(a) * DT;
+            float t = (i + 1) * DT;
+            if (t <= fl.tRef) continue;
+            float X = fl.X0 + x, Z = fl.Z0 + z, Y = fl.Y + rise(fl, t);
+            if (Z < 1f) continue;
+            if (outside(w / 2f + X * focal / Z, h * CityScene.HORIZON - Y * focal / Z, Z, w, h)) return t + 0.3f;
+        }
+        return -1f;
+    }
+
+    /** Whether it is out of sight {@code tau} seconds into its pass (for checking that passes start and end so). */
+    static boolean outOfSight(Flight fl, float tau, float w, float h) {
+        float[] o = new float[5];
+        at(fl, tau, w, h, o);
+        return o[2] < 1f || outside(o[3], o[4], o[2], w, h);
     }
 
     private static float smooth(float a, float b, float x) {
@@ -240,13 +306,14 @@ final class Heli {
         Model m = model();
         if (m == null) return;
         float w = L.w, h = L.h;
-        Random r = new Random(seed ^ 0x4E11L);
-        float period = 95 + r.nextInt(70), phase = r.nextFloat() * period;
-        float tau = (t + phase) % period;
         Flight fl = flight(seed, w, h, px);
-        if (tau > fl.T) return;
+        float tau = (t + fl.phase) % fl.period;
+        if (tau > fl.end) return;
+        float alpha = fl.fade ? 1f - smooth(fl.end - 3f, fl.end, tau) : 1f;
         synchronized (Heli.class) {
+            int saved = alpha < 1f ? c.saveLayerAlpha(null, Math.round(255 * alpha)) : -1;
             render(c, L, l, m, fl, tau, t, px);
+            if (saved >= 0) c.restoreToCount(saved);
         }
     }
 
