@@ -144,8 +144,9 @@ final class CurrencyView {
     }
 
     /**
-     * The mood as a picture: laughing and crowned with two sparkles (up, or the same), or sad in a chipped ring (down),
-     * the supplied drawing (res/drawable/mood_up and mood_down, art/mood) as it is, with no glow.
+     * The mood as a picture (2.49, after the user): the app's robot eyes in a ring, in glee when the rate fell or held
+     * and sad, looking down, when it rose; the ring the crowned face's before (a circle 55% of the icon across, its line
+     * 4.4%), the eyes inside it where the robot's sit (three quarters as far up or down), with no glow.
      */
     static Bitmap mood(Context ctx, boolean up) {
         String key = "mood|" + up;
@@ -153,14 +154,21 @@ final class CurrencyView {
         if (hit != null) return hit;
         int s = 120;
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        android.graphics.drawable.Drawable d = ctx.getDrawable(up ? R.drawable.mood_up : R.drawable.mood_down);
-        if (d != null) {
-            d.setBounds(0, 0, s, s);
-            d.draw(new Canvas(out));
-        }
+        Canvas c = new Canvas(out);
+        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setStrokeWidth(20f / 450f * s);
+        ring.setColor(0xFFF5F4FA);
+        c.drawCircle(s / 2f, s / 2f, 124f / 450f * s, ring);
+        Paint eyes = new Paint(Paint.ANTI_ALIAS_FLAG);
+        eyes.setColor(0xFFF5F4FA);
+        Face.drawEyes(ctx, c, up ? "glee" : "saddown", s / 2f, s / 2f, MOOD_HEAD * s, 0.75f, eyes);
         PICS.put(key, out);
         return out;
     }
+
+    /** The robot's head across, as a share of the mood icon: its open eyes about 77% of the ring's inside across. */
+    static final float MOOD_HEAD = 1.05f;
 
     // ------------------------------------------------------------------ bitmaps
 

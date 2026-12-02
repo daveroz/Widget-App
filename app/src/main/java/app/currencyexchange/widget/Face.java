@@ -63,6 +63,32 @@ final class Face extends View {
         return m;
     }
 
+    /**
+     * An expression's two eyes drawn on {@code c} (2.49, for the Rates widget's moods), as one shape in {@code paint}:
+     * the robot's head {@code head} pixels wide, its eyes' middle at ({@code cx}, {@code cy}), so each expression sits
+     * where the robot's does (glee high, sad looking down low), {@code lift} of the way.
+     */
+    static void drawEyes(Context ctx, Canvas c, String expression, float cx, float cy, float head, float lift, Paint paint) {
+        float[][] e = looks(ctx).get(expression);
+        if (e == null) return;
+        // how far up or down the robot holds them, {@code lift} of it kept (a small ring has less room)
+        float mean = 0f;
+        for (float[] eye : e) for (int i = 1; i < eye.length; i += 2) mean += eye[i];
+        mean /= n * 2;
+        cy -= (mean - MID_Y) * (1f - lift) * head;
+        Path p = new Path();
+        for (float[] eye : e) {
+            for (int i = 0; i <= n; i++) {
+                int k = (i % n) * 2, k2 = ((i + 1) % n) * 2;
+                float mx = cx + (eye[k] + eye[k2]) / 2f * head, my = cy + ((eye[k + 1] + eye[k2 + 1]) / 2f - MID_Y) * head;
+                if (i == 0) p.moveTo(mx, my);
+                else p.quadTo(cx + eye[k] * head, cy + (eye[k + 1] - MID_Y) * head, mx, my);
+            }
+            p.close();
+        }
+        c.drawPath(p, paint);
+    }
+
     /** The app's names for what's happening (from the faces before), as the robot's expressions. */
     private String eyesFor(String name) {
         String e;
