@@ -753,7 +753,7 @@ final class WorldScene {
         float[] x = Palette.lab(c), v = Palette.lab(l.veil);
         float keep = 1f - 0.5f * k;
         float a = x[1] * keep + v[1] * 0.3f * k, b = x[2] * keep + v[2] * 0.3f * k;
-        float L = (x[0] + (v[0] - x[0]) * 0.1f * k) * (1f - 0.05f * k); // wet: a touch darker
+        float L = (x[0] + (v[0] - x[0]) * 0.1f * k) * (1f - (l.wet >= 1f ? 0.05f * k : 0f)); // rain: a touch darker, wet
                 return Palette.rgb(Math.max(0f, Math.min(0.97f, L)), a, b);
     }
 

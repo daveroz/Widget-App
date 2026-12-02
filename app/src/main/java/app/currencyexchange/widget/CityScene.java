@@ -83,6 +83,21 @@ final class CityScene {
             }
             if (L.fog) k[Palette.FAR] = Scene.mix(k[Palette.FAR], L.sky[2], 0.45f);
         }
+        // under a bright cloud cover by day (2.45) the city is lit by the whole sky: lighter, as light against the sky as
+        // on a clear day, its darker colours raised most (the cloud's white sky was far brighter than the city under it;
+        // a rain cloud is darker, and leaves it nearly as it is)
+        float soft = L.rain || L.fog || L.snow ? 1f : Sky.clamp((L.cover - 0.6f) / 0.35f);
+        float dayLight = Sky.clamp((e - 2f) / 10f);
+        if (soft > 0f && dayLight > 0f) {
+            float skyL = Palette.lab(Palette.mixLab(Palette.mixLab(L.cloud[0], L.cloud[1], 0.5f), L.sky[1], 1f - L.cover))[0];
+            float target = skyL * 0.94f, a = 0.5f * soft * dayLight;
+            for (int i = 0; i < k.length; i++) {
+                float[] c = Palette.lab(k[i]);
+                // the ground and the trees in front less, so the city keeps its footing
+                float own = i == Palette.FRONT || i == Palette.STREET ? 0.55f : 1f;
+                if (c[0] < target) k[i] = Palette.rgb(c[0] + (target - c[0]) * a * own, c[1], c[2]);
+            }
+        }
         l.far = k[Palette.FAR];
         l.lit = k[Palette.LIT];
         l.near = k[Palette.NEAR];
