@@ -5,7 +5,7 @@ and bowls) and morphs from one to the next point by point.
 
   python3 -I eyes.py <first sheet> <second sheet> [preview.png]
 
-Each eye's light (its cyan against the black screen, (G + B) / 2 - R, softened a little) is traced at half its strength
+Each eye's light (its cyan against the black screen, (G + B) / 2 - R, softened a little) is traced at half its own brightest
 (skimage's marching squares), its outline resampled to N points evenly round it, starting at its leftmost point and
 going clockwise, and smoothed a little (the pixels' stair-steps). Positions are in units of the robot's head width, from its middle and the bottom of its screen, so the
 two sheets' different sizes agree. File (little-endian): 'EYS1', count, N; then each expression: its name's length and
@@ -72,7 +72,10 @@ def eyes(img, box, name=''):
     out = []
     for i in keep:
         comp = ndimage.binary_dilation(lab == i, iterations=3)
-        cs = measure.find_contours(np.where(comp, f, 0), level)
+        # traced at half its own light: a thin line, its light spread by the softening, would come out too thick at
+        # half the big eyes' light
+        own = 0.5 * np.percentile(f[lab == i], 95)
+        cs = measure.find_contours(np.where(comp, f, 0), own)
         c = max(cs, key=len)
         pts = np.stack([c[:, 1], c[:, 0]], 1)  # x, y in pixels
         r = resample(pts)
@@ -92,6 +95,17 @@ def main():
         img = Image.open(path).convert('RGB')
         for name, box in lst:
             shapes[name] = eyes(img, box, name)
+            if name.startswith('blink'):
+                # the blink's line is a pixel or two thick on the sheet, its glow in the photo traced with it: as thin
+                # as the sheet's own line (its lit pixels, 1% of the head's width), its slant kept
+                for e in shapes[name]:
+                    k = np.polyfit(e[:, 0], e[:, 1], 1)
+                    mid = np.polyval(k, e[:, 0])
+                    e[:, 1] = mid + (e[:, 1] - mid) * (0.010 / np.ptp(e[:, 1] - mid))
+                    # and its two halves meet in the middle, one line as on the sheet
+                    outer = e[:, 0].min() if e[:, 0].mean() < 0 else e[:, 0].max()
+                    inner = e[:, 0].max() if e[:, 0].mean() < 0 else e[:, 0].min()
+                    e[:, 0] = outer + (e[:, 0] - outer) * ((0.0 - outer) / (inner - outer))
             print(name, ' '.join('w %.3f h %.3f' % tuple(np.ptp(e, 0)) for e in shapes[name]))
     # made from them: a wink (the happy left eye, the neutral right one); asleep (the low blink)
     shapes['wink'] = [shapes['happy'][0], shapes['neutral'][1]]
