@@ -67,6 +67,13 @@ before:
 
 2.31's distances were 400 m to 1.9 km; 2.32's are 340 m to about 920 m (Dubai, wide lens).
 
+**Rule 21, a consistent size** (2.45): with rule 18 alone a landmark under about 230 m filled less of the cell the
+shorter it was (Mexico City's Torre Latinoamericana 40%, Charlotte's and Melbourne's towers about 70%), so it read as
+far off. Now every landmark fills at least `FILL_MIN` (62%) of the cell's height by its body's height (where it narrows
+to a quarter of its width or less, an antenna or a spire, it stops counting; the top margin still keeps all of it in),
+a shorter one coming nearer, never nearer than `D_FILL_MIN` (200 m); the lowest camera (rule 9) and a wide landmark's
+width still keep it back, and a taller one keeps rule 18.
+
 **Rule 19, from a corner** (2.32): the landmark is seen as a photographer would after walking a couple of blocks from
 the front view: its faces' directions come from its footprint (the smallest rectangle round its model), and the camera
 stands on one of the four diagonals between them, so two of its sides show. A hand-set side (`az`) moves to the nearest

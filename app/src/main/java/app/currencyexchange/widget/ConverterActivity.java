@@ -95,13 +95,17 @@ public class ConverterActivity extends Activity {
         card.setBackground(room());
         card.setPadding(dp(18), dp(18), dp(18), dp(18));
 
-        // its head, as the app's pages (2.23): the crystal globe in its glass ring, CONVERTER, and the rate under it
+        // its head, as the app's pages (2.23): since 2.45 a face in its glass ring that reacts to what's done (it thinks
+        // while you type, smiles at the result), CONVERTER, and the rate under it
         LinearLayout head = hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout badge = new FrameLayout(this);
-        ImageView logo = new ImageView(this);
-        logo.setImageBitmap(Theme.badge(this, dp(40)));
-        badge.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        badge.setBackground(Theme.disc(this));
+        face = new Face(this);
+        int inset = dp(4);
+        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        fl.setMargins(inset, inset, inset, inset);
+        badge.addView(face, fl);
         badge.setForeground(Theme.ring(this));
         head.addView(badge, new LinearLayout.LayoutParams(dp(40), dp(40)));
         LinearLayout words = vbox();
@@ -127,6 +131,7 @@ public class ConverterActivity extends Activity {
             chips = new Segmented(this, codes, flags, row, i -> {
                 row = i;
                 refreshPair();
+                face.flash("wink", 1000);
             });
             card.addView(chips, matchWrap(18));
         }
@@ -201,6 +206,11 @@ public class ConverterActivity extends Activity {
                     amount.setSelection(Math.max(0, Math.min(at, s.length()))); // never past the end of what's there
                 }
                 refreshValues();
+                // the face thinks while you type, then reacts to the result once you stop
+                face.touch();
+                face.show("thinking");
+                ui.removeCallbacks(react);
+                ui.postDelayed(react, 700);
             }
         });
         amount.setOnEditorActionListener((v, id, ev) -> {
@@ -221,6 +231,7 @@ public class ConverterActivity extends Activity {
         swap.setOnClickListener(v -> {
             reverse = !reverse;
             refreshPair();
+            face.flash("dizzy", 900);
         });
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(40), dp(40));
         sl.gravity = Gravity.CENTER_HORIZONTAL;
@@ -334,6 +345,31 @@ public class ConverterActivity extends Activity {
 
     /** While the amount is being regrouped (its own change, not the user's). */
     private boolean formatting;
+
+    /** The face at the top (2.45). */
+    private Face face;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /**
+     * The face's answer once typing stops (2.45): nothing typed, a straight face; no rate yet, confused; a fortune (a
+     * million or more), the crown; otherwise excited, and then back to its smile.
+     */
+    private final Runnable react = () -> {
+        if (face == null) return;
+        double amt = Util.parseAmount(amount.getText().toString());
+        double market = Store.rate(this, from(row), to());
+        double out = convert(amt, market);
+        if (!(amt > 0)) face.flash("poker", 1600);
+        else if (Double.isNaN(market) || Double.isNaN(out)) face.flash("confused", 2200);
+        else if (out >= 1_000_000) face.flash("rich", 2400);
+        else face.flash("excited", 1600);
+    };
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (face != null && ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) face.touch(); // it wakes up
+        return super.dispatchTouchEvent(ev);
+    }
 
     /**
      * The amount with a comma between each group of three digits (2.26), as it's typed: "1250000.5" reads

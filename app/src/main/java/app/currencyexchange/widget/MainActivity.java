@@ -66,6 +66,13 @@ public class MainActivity extends Activity {
     private FrameLayout room;
     private BackdropFrame behind;
     private GlassBar dock;
+    /** The faces at the top of the pages (2.45): they all react together. */
+    private final java.util.List<Face> faces = new java.util.ArrayList<>();
+
+    /** Every page's face shows {@code name} for {@code ms}, then its smile again. */
+    private void react(String name, long ms) {
+        for (Face f : faces) f.flash(name, ms);
+    }
     private LinearLayout pill;
     private TextView pillWord;
     private View topShade, bottomFade;
@@ -288,11 +295,18 @@ public class MainActivity extends Activity {
         if (same) {
             pages[t].smoothScrollTo(0, 0); // the open tab tapped again: back to its top
         } else if (animate) {
+            react("wink", 1100); // a new tab: a wink (2.45)
             pages[t].setAlpha(0f);
             pages[t].setTranslationY(dp(6));
             pages[t].animate().alpha(1f).translationY(0).setDuration(200).start();
         }
         dock.refresh();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) for (Face f : faces) f.touch(); // they wake up
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
@@ -380,6 +394,7 @@ public class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable s) {
                 ui.removeCallbacks(saveFee);
                 ui.postDelayed(saveFee, 900);
+                react("thinking", 1400); // it thinks while the fee is typed (2.45)
             }
         });
         row.addView(fee, new LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -395,6 +410,7 @@ public class MainActivity extends Activity {
         if (!Double.isNaN(Util.parseNum(in)) && !in.equals(Store.feeText(this))) {
             Store.sp(this).edit().putString("feeTxt", in).apply();
             WidgetProvider.updateAll(getApplicationContext());
+            react("approve", 1500);
         }
     };
 
@@ -562,6 +578,7 @@ public class MainActivity extends Activity {
         WidgetProvider.kick(app); // (re)start the per-minute clock alarms
         statusTicker.run();
         stage.setRunning(true);
+        react("happy", 1500); // a welcome (2.45)
         // The song changed while the screen was away: draw it again in the new light.
         ui.post(() -> {
             if (!isFinishing() && !Theme.accent().tag().equals(drawnIn)) recreate();
@@ -594,6 +611,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        boolean any = false, refused = false;
+        for (int r : results) { any |= r == PackageManager.PERMISSION_GRANTED; refused |= r != PackageManager.PERMISSION_GRANTED; }
+        if (any) react("grateful", 1800);
+        else if (refused) react("sad", 1800);
         updatePermissionCards();
         askBackground();
         Context app = getApplicationContext();
@@ -632,10 +653,12 @@ public class MainActivity extends Activity {
             pillWord.setText(msg);
         }
         final boolean shown = msg != null;
+        if (shown) react("thinking", 20_000); // it thinks while the data comes in (2.45)
         new Thread(() -> {
             Fetcher.refreshAll(app, true);
             WidgetProvider.updateAll(app);
             runOnUiThread(() -> {
+                if (shown) react("approve", 1600);
                 if (shown && --busy <= 0) {
                     busy = 0;
                     pillWord.setText("Refresh");
@@ -968,6 +991,7 @@ public class MainActivity extends Activity {
         lv.setOnItemClickListener((parent, view, pos, id) -> {
             d.dismiss();
             done.on(shown.get(pos));
+            react("excited", 1600); // a new city or currency (2.45)
         });
 
         q.addTextChangedListener(new TextWatcher() {
@@ -1043,17 +1067,20 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * A page's head, as the car app's: the crystal globe in a glass ring, the page's name beside it in big white
-     * letters, and a line under the name in grey.
+     * A page's head, as the car app's: a face in a glass ring (2.45, the user's emoji pack; the crystal globe before)
+     * that reacts to what's done, the page's name beside it in big white letters, and a line under the name in grey.
      */
     private void header(LinearLayout col, String title, String sub) {
         LinearLayout row = hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout badge = new FrameLayout(this);
-        ImageView logo = new ImageView(this);
-        logo.setImageBitmap(Theme.badge(this, dp(50)));
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        badge.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        badge.setBackground(Theme.disc(this));
+        Face face = new Face(this);
+        faces.add(face);
+        int inset = dp(5);
+        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        fl.setMargins(inset, inset, inset, inset);
+        badge.addView(face, fl);
         badge.setForeground(Theme.ring(this));
         row.addView(badge, new LinearLayout.LayoutParams(dp(50), dp(50)));
         LinearLayout words = vbox();
