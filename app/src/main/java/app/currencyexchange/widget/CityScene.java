@@ -51,7 +51,7 @@ final class CityScene {
          * sky lighting every face alike), how far it mutes the city's colours, and the colour it mutes them to (the
          * cloud's own grey-blue with the sky's, so the city sits under its sky).
          */
-        float diffuse, wet;
+        float diffuse, wet, soften;
         int veil;
     }
 
@@ -83,19 +83,23 @@ final class CityScene {
             }
             if (L.fog) k[Palette.FAR] = Scene.mix(k[Palette.FAR], L.sky[2], 0.45f);
         }
-        // under a bright cloud cover by day (2.45) the city is lit by the whole sky: lighter, as light against the sky as
-        // on a clear day, its darker colours raised most (the cloud's white sky was far brighter than the city under it;
-        // a rain cloud is darker, and leaves it nearly as it is)
+        // under a bright cloud cover by day (2.46) the city is lit by the whole sky: lighter, as light against the sky
+        // as on a clear day, every colour raised by the same step so its contrast is kept (the cloud's white sky was
+        // far brighter than the city under it; a rain cloud is darker, and leaves it nearly as it is)
         float soft = L.rain || L.fog || L.snow ? 1f : Sky.clamp((L.cover - 0.6f) / 0.35f);
         float dayLight = Sky.clamp((e - 2f) / 10f);
         if (soft > 0f && dayLight > 0f) {
             float skyL = Palette.lab(Palette.mixLab(Palette.mixLab(L.cloud[0], L.cloud[1], 0.5f), L.sky[1], 1f - L.cover))[0];
-            float target = skyL * 0.94f, a = 0.5f * soft * dayLight;
+            float step = Math.max(0f, skyL * 0.94f - Palette.lab(k[Palette.NEAR])[0]) * 0.6f * soft * dayLight;
+            // and spread a little round the middle: the soft light and the muted colours would flatten it, and the
+            // lightest, near white, would bunch up there
+            float mid = Palette.lab(k[Palette.NEAR])[0], spread = 1f + (L.rain ? 0.32f : 0.18f) * soft * dayLight;
             for (int i = 0; i < k.length; i++) {
                 float[] c = Palette.lab(k[i]);
                 // the ground and the trees in front less, so the city keeps its footing
                 float own = i == Palette.FRONT || i == Palette.STREET ? 0.55f : 1f;
-                if (c[0] < target) k[i] = Palette.rgb(c[0] + (target - c[0]) * a * own, c[1], c[2]);
+                float L2 = mid + (c[0] - mid) * spread + step * own;
+                k[i] = Palette.rgb(Math.max(0f, Math.min(0.95f, L2)), c[1], c[2]);
             }
         }
         l.far = k[Palette.FAR];
@@ -114,6 +118,8 @@ final class CityScene {
         l.mid = L.sky[1];
         l.diffuse = L.rain || L.fog || L.snow ? 1f : Sky.clamp((L.cover - 0.6f) / 0.35f);
         l.wet = L.rain ? 1f : L.fog ? 0.8f : L.snow ? 0.55f : 0.35f * l.diffuse;
+        // how far sun and shade draw together: a little under cloud (the form kept), more in rain and fog
+        l.soften = L.rain ? 0.18f : L.fog ? 0.3f : L.snow ? 0.2f : 0.1f * l.diffuse;
         l.veil = L.fog || L.snow ? L.sky[2] : Palette.mixLab(L.cloud[1], L.sky[1], 0.5f);
         return l;
     }
