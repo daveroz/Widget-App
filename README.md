@@ -56,19 +56,23 @@ Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab ba
   2.26 with a comma between each group of three digits as you type: "1,250,000"; since 2.27 without closing the
   converter as the first comma goes in, and a typed comma counts as the decimal point), the
   swap as a glass icon disc, and MARKET and Visa as lines of a list card, their figures in polished silver.
-- **Eyes that react** (2.45 a face from the user's emoji pack; since 2.47 robot eyes, `Face`): at the top of every
-  page and of the converter, where the crystal globe was, a pair of Cozmo-style eyes on its glass disc in the Rates
-  widget's mood-icon white, after the user's pick of playfultechnology/esp32-eyes (drawn here from scratch, not its
-  code, which is GPL-3): each eye a rounded block cut by its lids, a straight lid from above (slanted for anger, sadness
-  or worry), one from below, or an arch from below for the happy crescent; some twenty expressions (normal, happy,
-  glee, excited, wink, surprised, awe, sad, worried, angry, furious, frustrated, scared, focused, squint, suspicious,
-  unimpressed, skeptic, annoyed, sleepy, asleep), each a set of those for each eye, the eyes gliding from one to the next
-  with a slight overshoot. At rest they blink every few seconds (now and then twice) and glance about; they're happy as
-  the app opens, wink at a new tab, think looking up and aside while you type the fee or the converter's amount or while
-  the data comes in, are happy when it's saved or done, excited at a new city or currency, and in the converter
-  unimpressed at nothing typed, skeptical with no rate yet, in awe at a million or more, excited at a result, and roll
-  round and round, dizzy, at a swap; happy when you allow something, sad when you don't; a tap gets glee, a wink or awe;
-  left alone 45 seconds they grow sleepy and close to two lines (and stop blinking and moving), and wake up surprised.
+- **Eyes that react** (2.45 a face from the user's emoji pack; 2.47 drawn robot eyes; since 2.48 the user's reference
+  sheets of a desk robot's eyes, `Face`): at the top of every page and of the converter, where the crystal globe was, a
+  pair of eyes on its glass disc in the Rates widget's mood-icon white. Each of the sheets' 21 expressions (neutral,
+  worried, sad looking up and looking down, focused, glee, happy, suspicious, annoyed, frustrated, unimpressed, squint,
+  angry, furious, scared, awe, surprised, skeptical, sleepy, the blink low and high) is its two eyes traced from the
+  pictures as outlines, to a fraction of a pixel (`tools/eyes/eyes.py`, into `assets/eyes.bin`: 64 points round each
+  eye, from its leftmost point clockwise, in the robot's head widths so the two sheets' sizes agree; the sheets
+  themselves, others' photos, aren't in the repository), so every size, slant, rounded corner, dome and bowl and where
+  the eyes sit are the sheets' own; a wink (the happy left eye, the neutral right one) and asleep (the low blink's line)
+  are made from them. The eyes morph from one expression to the next point by point; they blink as the robot does,
+  both squeezing into one long line and opening again (now and then twice), and glance about at rest; they're happy as
+  the app opens, wink at a new tab, focus looking up and aside while you type the fee or the converter's amount or
+  while the data comes in, are happy when it's saved or done, in glee at a new city or currency, and in the converter
+  unimpressed at nothing typed, skeptical with no rate yet, in awe at a million or more, in glee at a result, scared
+  and rolling round at a swap; happy when you allow something, sad (looking down) when you don't; a tap gets glee, a
+  wink, happy, awe or surprise; left alone 45 seconds they grow sleepy and close to the blink's line (and stop blinking
+  and moving), and wake up surprised.
 - **Choices are segmented controls** (`Segmented`): a recessed track, the options side by side with their icons, the
   chosen one white on a raised pill that slides across to whatever you pick.
 
