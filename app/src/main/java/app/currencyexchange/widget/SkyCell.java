@@ -96,20 +96,8 @@ final class SkyCell {
         // scene (its streets as its continent's, 2.27)
         CityScene.Built real = WorldScene.build(city, cc, lat, lon, w, h, px, light, seed);
         built = real != null ? real : CityScene.build(city, lat, zone, w, h, px, light, seed);
-        // the final grade (2.34, after the user's Lightroom edit): richer colour everywhere, the day's shadows lifted
-        float lift = Grade.day(el);
-        sky.back = Grade.apply(sky.back, lift);
-        sky.clouds = Grade.apply(sky.clouds, lift);
-        sky.over = Grade.apply(sky.over, lift);
-        built.still = Grade.apply(built.still, lift);
-        // the daylight look (2.53, after the user's second Lightroom edit: the horizon towards lime, the city's pinks and
-        // peaches warmer, its lavender towards violet) with the sunset's punch (after the user: the evenings' rich
-        // colour and contrast across the board); by full day only
-        float look = Grade.daylightShare(el);
-        sky.back = Grade.daylight(sky.back, look, true);
-        sky.clouds = Grade.daylight(sky.clouds, look, true);
-        sky.over = Grade.daylight(sky.over, look, true);
-        built.still = Grade.daylight(built.still, look, false);
+        // (2.34 to 2.53 a final grade and a daylight look on top, after the user's Lightroom edits; since 2.54 the
+        // colours are the user's reference pictures', set in Palette, with no grade over them)
         // the clouds cross their strip (twice the cell) in about eight minutes in a breeze, faster in a wind
         drift = 2f * w / 480f * (0.6f + Math.min(40, wind < 0 ? 8 : wind) / 25f);
         out = Bitmap.createBitmap(Math.max(2, w), Math.max(2, h), Bitmap.Config.ARGB_8888);

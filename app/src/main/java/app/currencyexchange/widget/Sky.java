@@ -98,23 +98,33 @@ final class Sky {
         L.fog = code == 45 || code == 48;
         // the weather by the time of day (2.16): how much day and how much night there is in the light
         float day = clamp((e - 2f) / 10f), night = clamp((-2f - e) / 10f);
+        float dusk = Math.max(0f, 1f - day - night);
         if (L.rain) {
             cover = Math.max(cover, 0.85f);
-            // the sky keeps its hour's glow behind the gaps at dawn and dusk; grey by day, a dark navy at night; the
-            // clouds heavy over it, their edges warm when the sun is low, grey by day
-            int grey = Scene.mix(Scene.mix(0xFF414468, 0xFF5F749E, day), 0xFF0B152D, night); // 2.33: steel blue, not grey
-            sky = new int[]{Scene.mix(sky[0], grey, 0.35f + 0.3f * day), Scene.mix(sky[1], grey, 0.3f + 0.35f * day),
-                    Scene.mix(sky[2], grey, 0.15f + 0.45f * day)};
-            shade = Scene.mix(shade, Scene.mix(Scene.mix(0xFF3A3A58, 0xFF5A6074, day), 0xFF161E38, night), 0.75f);
-            lit = Scene.mix(lit, Scene.mix(lit, 0xFF9DABC5, day), 0.6f);
+            // 2.54, after the user's rainy Berlin: a lit mid blue (the city's glow on the low cloud at night), a paler
+            // blue by day, a little of the hour's glow kept; the clouds' streaks a deeper blue, their lit edges paler
+            int[] rainy = {mix3(0xFF2A5EA0, 0xFF3A5E98, 0xFF5A7DB0, night, dusk, day),
+                    mix3(0xFF3566A6, 0xFF4A6AA2, 0xFF6F8DBC, night, dusk, day), mix3(0xFF3460A0, 0xFF6A6E9E, 0xFF8DA3C8, night, dusk, day)};
+            sky = new int[]{Scene.mix(sky[0], rainy[0], 0.9f), Scene.mix(sky[1], rainy[1], 0.9f), Scene.mix(sky[2], rainy[2], 0.85f)};
+            shade = Scene.mix(shade, mix3(0xFF1C3866, 0xFF2E4476, 0xFF4A6694, night, dusk, day), 0.8f);
+            lit = Scene.mix(lit, mix3(0xFF4E6FA6, 0xFF7A84B4, 0xFF9DB2D6, night, dusk, day), 0.7f);
         } else if (L.snow) {
             cover = Math.max(cover, 0.85f);
-            // a paler, softer sky: pale grey by day, mauve and rose at dawn and dusk, a soft blue at night; gentle clouds
-            int snowy = Scene.mix(Scene.mix(0xFFB8A8C8, 0xFFC8CED8, day), 0xFF223060, night);
-            sky = new int[]{Scene.mix(sky[0], snowy, 0.35f + 0.3f * day), Scene.mix(sky[1], snowy, 0.4f + 0.3f * day),
-                    Scene.mix(sky[2], snowy, 0.3f + 0.3f * day)};
-            shade = Scene.mix(Scene.mix(sky[1], snowy, 0.5f), 0xFF000000, 0.08f);
-            lit = Scene.mix(lit, 0xFFFFFFFF, 0.3f);
+            // 2.54, after the user's snowy Berlin: a deep, saturated blue, lighter at the horizon; at night a navy
+            int[] snowy = {mix3(0xFF071E50, 0xFF173A8A, 0xFF0A5FB0, night, dusk, day),
+                    mix3(0xFF0A2A66, 0xFF20449A, 0xFF145FAD, night, dusk, day), mix3(0xFF1E3E7E, 0xFF5A6AAE, 0xFF5A80C8, night, dusk, day)};
+            sky = new int[]{Scene.mix(sky[0], snowy[0], 0.85f), Scene.mix(sky[1], snowy[1], 0.85f), Scene.mix(sky[2], snowy[2], 0.8f)};
+            shade = mix3(0xFF0E2A62, 0xFF243E86, 0xFF2C58A6, night, dusk, day);
+            lit = Scene.mix(lit, mix3(0xFF2E4F8C, 0xFF6A78B8, 0xFF7C9DDA, night, dusk, day), 0.8f);
+        } else if (cover > 0.6f) {
+            // 2.54, after the user's cloudy New York at dusk: under a heavy cloud cover the sky a cloudy blue, the
+            // horizon keeping some of the hour's glow (dusk's coral turned a mauve pink), the clouds lavender
+            float k = smooth01((cover - 0.6f) / 0.35f) * 0.92f;
+            int[] cloudy = {mix3(0xFF12285A, 0xFF36579E, 0xFF6A86B4, night, dusk, day),
+                    mix3(0xFF183064, 0xFF3E5698, 0xFF7E97C0, night, dusk, day), mix3(0xFF26386E, 0xFF9F7BA6, 0xFFA2B2CE, night, dusk, day)};
+            sky = new int[]{Scene.mix(sky[0], cloudy[0], k), Scene.mix(sky[1], cloudy[1], k), Scene.mix(sky[2], cloudy[2], k * 0.7f)};
+            shade = Scene.mix(shade, mix3(0xFF1E2E5E, 0xFF3A5296, 0xFF8494BA, night, dusk, day), k * 0.9f);
+            lit = Scene.mix(lit, mix3(0xFF34477E, 0xFF8E8EC6, 0xFFD6DEEA, night, dusk, day), k * 0.8f);
         }
         L.sky = sky;
         L.cloud = new int[]{lit, shade};
@@ -165,15 +175,15 @@ final class Sky {
                 c.drawCircle(sx, h * hz, h * 0.22f, p);
                 c.restore();
             }
-            // the corona close round it
-            p.setShader(new RadialGradient(sx, sy, sunR * 2.4f, new int[]{Scene.alpha(edge, 0.55f * vis), Scene.alpha(edge, 0.55f * vis),
-                    Scene.alpha(Scene.mix(edge, warm, 0.5f), 0.16f * vis), edge & 0x00FFFFFF}, new float[]{0f, 0.38f, 0.62f, 1f},
+            // the corona close round it (2.54: wider and brighter, so the sun reads as a light, not a flat disc)
+            p.setShader(new RadialGradient(sx, sy, sunR * 3.4f, new int[]{Scene.alpha(edge, 0.7f * vis), Scene.alpha(edge, 0.42f * vis),
+                    Scene.alpha(Scene.mix(edge, warm, 0.5f), 0.14f * vis), edge & 0x00FFFFFF}, new float[]{0f, 0.3f, 0.6f, 1f},
                     Shader.TileMode.CLAMP));
-            c.drawCircle(sx, sy, sunR * 2.4f, p);
-            // the disc: even in the middle, its edge soft
-            p.setShader(new RadialGradient(sx, sy, sunR * 1.06f, new int[]{Scene.alpha(core, vis), Scene.alpha(core, vis),
-                    Scene.alpha(edge, vis), edge & 0x00FFFFFF}, new float[]{0f, 0.55f, 0.92f, 1f}, Shader.TileMode.CLAMP));
-            c.drawCircle(sx, sy, sunR * 1.06f, p);
+            c.drawCircle(sx, sy, sunR * 3.4f, p);
+            // the disc: white at its heart, its edge melting into the corona (2.54: before, a sharp-edged disc)
+            p.setShader(new RadialGradient(sx, sy, sunR * 1.25f, new int[]{Scene.alpha(0xFFFFFFFC, vis), Scene.alpha(core, vis),
+                    Scene.alpha(edge, 0.6f * vis), edge & 0x00FFFFFF}, new float[]{0f, 0.45f, 0.8f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(sx, sy, sunR * 1.25f, p);
             p.setShader(null);
             L.sunX = sx;
             L.sunY = sy;
@@ -300,7 +310,8 @@ final class Sky {
             fc.drawRect(0, h * 0.6f, w, h, p);
             p.setShader(null);
         }
-        p.setShader(new RadialGradient(w * 0.5f, h * 0.5f, Math.max(w, h) * 0.62f, 0x44000000, 0x00000000, Shader.TileMode.CLAMP));
+        // the shade behind the text (2.54: lighter, the references have barely any)
+        p.setShader(new RadialGradient(w * 0.5f, h * 0.5f, Math.max(w, h) * 0.62f, 0x22000000, 0x00000000, Shader.TileMode.CLAMP));
         fc.drawRect(0, 0, w, h, p);
         p.setShader(null);
         if (L.sunVis > 0f) { // the sun shines through the shade behind the text (2.53: it dimmed it to a dull disc)
@@ -312,6 +323,12 @@ final class Sky {
         }
         WorldScene.punch(L.back, 0f, 0.25f); // the sky a little more vivid, as the graded reference's (2.33)
         return L;
+    }
+
+    /** The night's, the dusk's and the day's colour, by their shares. */
+    private static int mix3(int n, int d, int y, float night, float dusk, float day) {
+        float sum = Math.max(1e-4f, night + dusk + day);
+        return Palette.mixLab(Palette.mixLab(n, d, dusk / Math.max(1e-4f, night + dusk)), y, day / sum);
     }
 
     private static float smooth01(float x) {
