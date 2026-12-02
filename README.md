@@ -56,15 +56,19 @@ Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab ba
   2.26 with a comma between each group of three digits as you type: "1,250,000"; since 2.27 without closing the
   converter as the first comma goes in, and a typed comma counts as the decimal point), the
   swap as a glass icon disc, and MARKET and Visa as lines of a list card, their figures in polished silver.
-- **A face that reacts** (2.45, `Face`): at the top of every page and of the converter, where the crystal globe was, a
-  face from the user's emoji pack (30 solid white faces, each with what sits round it: a crown, a Z, a heart, sound
-  waves, a thought bubble; traced into vector drawables, `res/drawable/emo_*.xml`, by `tools/emoji/trace.py` from
-  `art/emoji`, in the Rates widget's mood-icon white) on its glass disc. It smiles at rest
-  and cross-fades, with a small pop, to what fits what you do: happy as the app opens, a wink at a new tab, thinking
-  while you type the fee or the converter's amount or while the data comes in, approval when it's saved or done,
-  excited at a new city or currency, and in the converter a straight face for nothing typed, confused with no rate yet,
-  the crown for a million or more, excited at a result, dizzy at a swap; grateful when you allow something, sad when
-  you don't; a tap gets a playful look, a wink or a kiss; left alone 45 seconds it falls asleep, and wakes up surprised.
+- **Eyes that react** (2.45 a face from the user's emoji pack; since 2.47 robot eyes, `Face`): at the top of every
+  page and of the converter, where the crystal globe was, a pair of Cozmo-style eyes on its glass disc in the Rates
+  widget's mood-icon white, after the user's pick of playfultechnology/esp32-eyes (drawn here from scratch, not its
+  code, which is GPL-3): each eye a rounded block cut by its lids, a straight lid from above (slanted for anger, sadness
+  or worry), one from below, or an arch from below for the happy crescent; some twenty expressions (normal, happy,
+  glee, excited, wink, surprised, awe, sad, worried, angry, furious, frustrated, scared, focused, squint, suspicious,
+  unimpressed, skeptic, annoyed, sleepy, asleep), each a set of those for each eye, the eyes gliding from one to the next
+  with a slight overshoot. At rest they blink every few seconds (now and then twice) and glance about; they're happy as
+  the app opens, wink at a new tab, think looking up and aside while you type the fee or the converter's amount or while
+  the data comes in, are happy when it's saved or done, excited at a new city or currency, and in the converter
+  unimpressed at nothing typed, skeptical with no rate yet, in awe at a million or more, excited at a result, and roll
+  round and round, dizzy, at a swap; happy when you allow something, sad when you don't; a tap gets glee, a wink or awe;
+  left alone 45 seconds they grow sleepy and close to two lines (and stop blinking and moving), and wake up surprised.
 - **Choices are segmented controls** (`Segmented`): a recessed track, the options side by side with their icons, the
   chosen one white on a raised pill that slides across to whatever you pick.
 
