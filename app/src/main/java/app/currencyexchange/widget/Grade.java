@@ -67,5 +67,94 @@ final class Grade {
         return b;
     }
 
+    // ------------------------------------------------------------------ the daylight look (2.53)
+
+    /**
+     * The daylight look on {@code b} (2.53), after the user's second Lightroom edit of the clocks by day (highlights -13,
+     * whites +30, blacks -40; the horizon's yellow: temperature -30, tint +8, hue -0.8; the buildings' pinkest colour:
+     * tint -33; the ground: temperature +6, tint -13; the buildings' colours: hue +15), measured pixel for pixel against
+     * the same screenshot as the app drew it (Antwerp's and Paris's clocks at midday) and worked in OKLab:
+     * <ul>
+     * <li>the sky ({@code sky}): its blue 43% richer and 5 degrees towards cyan, the clouds a little cooler and richer,
+     * the horizon's yellow 16 degrees towards lime and a touch paler and darker (not the sun's near-white);</li>
+     * <li>the city: its warm colours 25 degrees on (pink to salmon-peach, peach to a warm beige), the peach and cream
+     * richer, its lavender 9 degrees towards violet, its steel blue a little bluer;</li>
+     * <li>both: the darkest tones deeper, the lightest a little lighter.</li>
+     * </ul>
+     * {@code k} of it (the daylight's share: none at dusk or night). The same transform on the screenshot halves the
+     * difference from the user's edit (0.016 to 0.008 in OKLab). Each colour is worked once (a scene's colours repeat).
+     */
+    /** The daylight look's share: all of it with the sun 14 degrees up and more (a winter midday), none below 4. */
+    static float daylightShare(float sunDegrees) {
+        return smooth(4f, 14f, sunDegrees);
+    }
+
+    static Bitmap daylight(Bitmap b, float k, boolean sky) {
+        if (b == null || k <= 0.001f) return b;
+        if (!b.isMutable()) b = b.copy(Bitmap.Config.ARGB_8888, true);
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int[] keys = new int[1 << 15], vals = new int[1 << 15];
+        java.util.Arrays.fill(keys, -1);
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i], a = c >>> 24;
+            if (a == 0) continue;
+            int rgb = c & 0xFFFFFF, slot = (rgb * 0x9E3779B1 >>> 17) & ((1 << 15) - 1), out;
+            if (keys[slot] == rgb) out = vals[slot];
+            else {
+                out = look(rgb, k, sky);
+                keys[slot] = rgb;
+                vals[slot] = out;
+            }
+            px[i] = (a << 24) | out;
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+        return b;
+    }
+
+    private static int look(int rgb, float k, boolean sky) {
+        float[] lab = Palette.lab(0xFF000000 | rgb);
+        float L = lab[0], a = lab[1], bb = lab[2];
+        float C = (float) Math.hypot(a, bb), h = (float) Math.toDegrees(Math.atan2(bb, a));
+        if (h < 0) h += 360f;
+        float hueOk = smooth(0.006f, 0.02f, C);
+        float dh, cm, dl;
+        if (sky) {
+            float wc = 1f - smooth(0.03f, 0.05f, C); // the clouds and the pale sky
+            float wb = bell(h, 222f, 32f) * (1f - wc), wa = bell(h, 168f, 22f) * (1f - wc);
+            float wy = bell(h, 112f, 34f) * (1f - wc) * (1f - smooth(0.9f, 0.96f, L)); // the horizon, not the sun
+            dh = -5.4f * wb + 16.5f * wy + 2.7f * wa + 5f * wc * hueOk;
+            cm = 1f + 0.43f * wb - 0.11f * wy + 0.38f * wa + 0.37f * wc;
+            dl = -0.011f * wb - 0.016f * wy;
+        } else {
+            float ww = bell(h, 25f, 75f), wy = bell(h, 75f, 30f), wl = bell(h, 296f, 32f), ws = bell(h, 255f, 16f);
+            dh = (25f * ww + 9.5f * wl - 4.5f * ws) * hueOk;
+            if (ww > 0f) dh -= 6f * wy * hueOk;
+            cm = 1f + 0.27f * bell(h, 40f, 25f) + 0.06f * bell(h, 358f, 20f) + 0.25f * wy - 0.03f * wl + 0.15f * ws
+                    + (1f - smooth(0.01f, 0.025f, C)) * 0.15f;
+            dl = 0.008f * ww - 0.005f * wl - 0.014f * ws;
+        }
+        double h2 = Math.toRadians(h + dh * k);
+        float C2 = C * (1f + (cm - 1f) * k), L2 = L + dl * k;
+        L2 += (tone(L2) - L2) * k;
+        return Palette.rgb(L2, (float) (C2 * Math.cos(h2)), (float) (C2 * Math.sin(h2))) & 0xFFFFFF;
+    }
+
+    /** Blacks -40: the darkest tones deeper (fading out by 0.45); whites +30 with highlights -13: the lightest lighter. */
+    private static float tone(float L) {
+        return L - 0.026f * (1f - smooth(0.2f, 0.45f, L)) * smooth(0.05f, 0.15f, L) + 0.016f * smooth(0.84f, 0.97f, L);
+    }
+
+    private static float bell(float h, float c, float half) {
+        float d = Math.abs(((h - c + 540f) % 360f) - 180f), t = Math.max(0f, 1f - d / half);
+        return t * t * (3 - 2 * t);
+    }
+
+    private static float smooth(float a, float b, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+    }
+
     private static int clamp(float v) { return v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v); }
 }
