@@ -146,8 +146,8 @@ final class CurrencyView {
     /**
      * The mood as a picture (2.49, after the user): the app's robot eyes in a ring, in glee when the rate fell or held
      * and sad, looking down, when it rose; the ring as big as the row's flags (28 dp across, in its 38 dp place), its
-     * line the crowned face's before (1.7 dp), the eyes inside it where the robot's sit (three quarters as far up or
-     * down), with no glow.
+     * line the crowned face's before (1.7 dp), the eyes against it as the app's face has them (Face.HEAD_TO_CIRCLE,
+     * LIFT), with no glow.
      */
     static Bitmap mood(Context ctx, boolean up) {
         String key = "mood|" + up;
@@ -164,9 +164,8 @@ final class CurrencyView {
         c.drawCircle(s / 2f, s / 2f, (outer - line) / 2f, ring);
         Paint eyes = new Paint(Paint.ANTI_ALIAS_FLAG);
         eyes.setColor(0xFFF5F4FA);
-        // the robot's head across: its open eyes about 77% of the ring's inside across
-        float inside = outer - 2 * line;
-        Face.drawEyes(ctx, c, up ? "glee" : "saddown", s / 2f, s / 2f, 2.07f * inside, 0.75f, eyes);
+        // the eyes against the circle as the app's face has them
+        Face.drawEyes(ctx, c, up ? "glee" : "saddown", s / 2f, s / 2f, Face.HEAD_TO_CIRCLE * outer, Face.LIFT, eyes);
         PICS.put(key, out);
         return out;
     }

@@ -31,8 +31,14 @@ import java.util.Random;
 final class Face extends View {
     /** How long left alone before it nods off. */
     private static final long IDLE_MS = 45_000L;
-    /** Where the eyes' middle sits on the robot's head (in its widths, up from its screen's bottom), and how big on ours. */
-    private static final float MID_Y = -0.585f, SCALE = 1.55f;
+    /** Where the eyes' middle sits on the robot's head (in its widths, up from its screen's bottom). */
+    private static final float MID_Y = -0.585f;
+    /**
+     * How big the eyes are against the circle round them (2.49, the same in the app and the Rates widget, after the
+     * user): the robot's head 1.82 times the circle across (its open eyes 68% of it), and how far up or down the robot
+     * holds them, three quarters of it (so the highest and lowest fit inside).
+     */
+    static final float HEAD_TO_CIRCLE = 1.82f, LIFT = 0.75f;
 
     /** The expressions' eyes (left, right), each n points round its outline (x, y), in the robot's head widths. */
     private static Map<String, float[][]> looks;
@@ -329,12 +335,16 @@ final class Face extends View {
     @Override
     protected void onDraw(Canvas c) {
         if (n == 0) return;
-        float w = getWidth(), h = getHeight(), s = Math.min(w, h) * SCALE;
+        float w = getWidth(), h = getHeight(), s = Math.min(w, h) * HEAD_TO_CIRCLE; // the view is the circle
         // the look: the eyes shift a little (in head widths)
         float ox = w / 2f + lookX * 0.045f * s, oy = h / 2f + lookY * 0.035f * s;
         float[][] blinkTo = blink > 0f ? looks.get("blinklow") : null;
         // both eyes one shape, painted once: where they meet (the blink's one line) there's no seam
         path.reset();
+        // the robot's up and down, LIFT of it (both eyes' middle, as drawEyes does)
+        float mean = 0f;
+        for (float[] eye : cur) for (int i = 1; i < 2 * n; i += 2) mean += eye[i];
+        oy -= (mean / (2 * n) - MID_Y) * (1f - LIFT) * s;
         for (int side = 0; side < 2; side++) {
             float[] e = cur[side];
             // a blink: both eyes squeeze into the robot's one long line, at their own height

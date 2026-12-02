@@ -102,10 +102,8 @@ public class ConverterActivity extends Activity {
         FrameLayout badge = new FrameLayout(this);
         badge.setBackground(Theme.disc(this));
         face = new Face(this);
-        int inset = dp(4);
-        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        fl.setMargins(inset, inset, inset, inset);
-        badge.addView(face, fl);
+        // the eyes' view the whole circle (2.49: their size is set against it, Face.HEAD_TO_CIRCLE)
+        badge.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         badge.setForeground(Theme.ring(this));
         head.addView(badge, new LinearLayout.LayoutParams(dp(40), dp(40)));
         LinearLayout words = vbox();
