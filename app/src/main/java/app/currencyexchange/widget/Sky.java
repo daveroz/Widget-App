@@ -96,6 +96,7 @@ final class Sky {
         L.rain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
         L.snow = (code >= 71 && code <= 77) || code == 85 || code == 86;
         L.fog = code == 45 || code == 48;
+        if (L.fog) cover = Math.max(cover, 0.85f); // fog: the heavy cloud's sky, whatever cover is reported (2.54)
         // the weather by the time of day (2.16): how much day and how much night there is in the light
         float day = clamp((e - 2f) / 10f), night = clamp((-2f - e) / 10f);
         float dusk = Math.max(0f, 1f - day - night);

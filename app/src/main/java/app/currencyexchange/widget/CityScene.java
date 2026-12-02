@@ -73,18 +73,13 @@ final class CityScene {
         int[] k = Palette.city(e, L.morning);
         // the weather over the city (2.54, after the user's rainy and snowy Berlin and cloudy New York): not greyed but
         // turned to the weather's blue, its lightness kept (rain a navy blue, snow a deep saturated blue, heavy cloud
-        // between); fog veils it as before
-        float cast = L.rain ? 0.55f : L.snow ? 0.7f : L.fog ? 0.32f : Sky.clamp((L.cover - 0.6f) / 0.35f) * 0.75f;
+        // between); fog the heavy cloud's light (2.54: it greyed a third of the way, the day's cream and pink showing
+        // through, beige beside the blue city under cloud), the distance fading into the mist
+        float cast = L.rain ? 0.55f : L.snow ? 0.7f : L.fog ? 0.75f : Sky.clamp((L.cover - 0.6f) / 0.35f) * 0.75f;
         if (cast > 0f) {
             float tc = L.rain ? 0.075f : L.snow ? 0.13f : 0.1f;
             for (int i = 0; i < k.length; i++) {
                 int c = k[i];
-                if (L.fog) {
-                    int g = Math.round(0.3f * android.graphics.Color.red(c) + 0.59f * android.graphics.Color.green(c)
-                            + 0.11f * android.graphics.Color.blue(c));
-                    k[i] = Scene.mix(c, Scene.mix(android.graphics.Color.rgb(g, g, g), L.sky[2], 0.35f), cast * (i == Palette.FAR ? 1.3f : 1f));
-                    continue;
-                }
                 float[] lab = Palette.lab(c);
                 // snow: the city a deeper blue under its white roofs, as the reference's
                 int blue = Palette.fromLch(L.snow ? lab[0] * 0.72f + 0.06f : lab[0], tc, 263f);
