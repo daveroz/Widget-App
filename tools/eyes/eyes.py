@@ -100,6 +100,22 @@ def main():
     l, r = shapes['neutral']
     axis = (l[:, 0].max() + r[:, 0].min()) / 2
     shapes['neutral'][1] = resample(np.stack([2 * axis - l[:, 0], l[:, 1]], 1))
+    # surprised and awe, after the user: on the sheet each eye is about 30% bigger than a neutral one, too big for the
+    # face; each now 8% wider than a neutral eye (its own shape, scaled about its middle), as far apart as the neutral
+    # eyes, at the sheet's height
+    nl, nr = shapes['neutral']
+    nw, gap = np.ptp(nl[:, 0]), nr[:, 0].min() - nl[:, 0].max()
+    for name in ('surprised', 'awe'):
+        l, r = shapes[name]
+        out = []
+        for e, side in ((l, -1), (r, 1)):
+            c = np.array([(e[:, 0].max() + e[:, 0].min()) / 2, (e[:, 1].max() + e[:, 1].min()) / 2])
+            e = c + (e - c) * (1.08 * nw / np.ptp(e[:, 0]))
+            # its inner edge half the neutral gap from the middle
+            inner = e[:, 0].max() if side < 0 else e[:, 0].min()
+            e[:, 0] += (axis + side * gap / 2) - inner
+            out.append(e)
+        shapes[name] = out
     for name in ('blinklow', 'blinkhigh'):
         # the blink's line is a pixel or two thick on the sheet, its glow in the photo traced with it: as thin as the
         # sheet's own line (its lit pixels, 1% of the head's width), its slant kept; and, after the user, one line

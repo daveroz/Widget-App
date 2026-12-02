@@ -49,17 +49,10 @@ final class Store {
     static int calIdx(Context c) { return sp(c).getInt("calIdx", 0); }
     static void setCalIdx(Context c, int i) { sp(c).edit().putInt("calIdx", i).apply(); }
 
-    static void setDeviceLocation(Context c, double lat, double lon) {
-        sp(c).edit().putString("devLat", String.valueOf(lat)).putString("devLon", String.valueOf(lon)).apply();
-    }
-
-    /** {lat, lon} of where you are (last known device location) for weather + sunrise/sunset. */
-    static double[] weatherLatLon(Context c) {
-        try {
-            String la = sp(c).getString("devLat", null), lo = sp(c).getString("devLon", null);
-            if (la != null && lo != null) return new double[]{Double.parseDouble(la), Double.parseDouble(lo)};
-        } catch (NumberFormatException ignored) { }
-        return new double[]{Double.NaN, Double.NaN};
+    /** Since 2.51 the app doesn't use where you are: the location and its weather saved before are erased. */
+    static void forgetLocation(Context c) {
+        if (sp(c).contains("devLat") || sp(c).contains("wx"))
+            sp(c).edit().remove("devLat").remove("devLon").remove("wx").remove("wxTs").remove("wxErr").apply();
     }
 
     // ---- cache ----
@@ -119,27 +112,6 @@ final class Store {
         e.putString(k, o.toString()).apply();
     }
 
-    /** Weather where you are: temperature (deg C), the WMO weather code and the hourly chance of rain. */
-    static final class Weather {
-        final double temp;
-        final int code;          // WMO weather interpretation code, -1 if unknown
-        final long[] hours;      // start of each forecast hour, epoch seconds
-        final int[] rain;        // chance of precipitation per hour (%), -1 if unknown
-
-        Weather(double temp, int code, long[] hours, int[] rain) {
-            this.temp = temp; this.code = code; this.hours = hours; this.rain = rain;
-        }
-
-        /** Highest chance of rain (%) from the current hour through the next {@code ahead} hours; -1 if unknown. */
-        int rainChance(long nowMs, int ahead) {
-            long now = nowMs / 1000L;
-            int best = -1;
-            for (int i = 0; i < hours.length; i++) {
-                if (hours[i] + 3600L > now && hours[i] < now + ahead * 3600L) best = Math.max(best, rain[i]);
-            }
-            return best;
-        }
-    }
 
     /** A clock city's sky as last fetched: {cloud cover %, WMO weather code}; null if never fetched. */
     static int[] sky(Context c, String city) {
@@ -164,31 +136,4 @@ final class Store {
 
     static void setAnimateSkies(Context c, boolean on) { sp(c).edit().putBoolean("animateSkies", on).apply(); }
 
-    /** Null until the first fetch (and for the older humidity-only cache, so it is fetched again). */
-    static Weather weather(Context c) {
-        String s = sp(c).getString("wx", null);
-        if (s == null) return null;
-        try {
-            JSONObject o = new JSONObject(s);
-            if (!o.has("temp")) return null;
-            JSONArray t = o.optJSONArray("t"), p = o.optJSONArray("p");
-            int n = t == null || p == null ? 0 : Math.min(t.length(), p.length());
-            long[] hours = new long[n];
-            int[] rain = new int[n];
-            for (int i = 0; i < n; i++) {
-                hours[i] = t.getLong(i);
-                rain[i] = p.optInt(i, -1);
-            }
-            return new Weather(o.getDouble("temp"), o.optInt("code", -1), hours, rain);
-        } catch (Exception e) { return null; }
-    }
-
-    /** hours = epoch seconds of each forecast hour, rain = chance of precipitation for each (JSON nulls allowed). */
-    static void putWeather(Context c, double temp, int code, JSONArray hours, JSONArray rain) {
-        try {
-            JSONObject o = new JSONObject().put("temp", temp).put("code", code);
-            if (hours != null && rain != null) o.put("t", hours).put("p", rain);
-            sp(c).edit().putString("wx", o.toString()).apply();
-        } catch (Exception ignored) { }
-    }
 }
