@@ -83,17 +83,18 @@ final class CityScene {
             }
             if (L.fog) k[Palette.FAR] = Scene.mix(k[Palette.FAR], L.sky[2], 0.45f);
         }
-        // under a bright cloud cover by day (2.46) the city is lit by the whole sky: lighter, as light against the sky
-        // as on a clear day, every colour raised by the same step so its contrast is kept (the cloud's white sky was
+        // under a bright cloud cover by day (2.46) the city is lit by the whole sky: a little lighter (a third of the
+        // way to the cloud's lightness, after the user: half way read too bright), every colour raised by the same step
+        // so its contrast is kept (the cloud's white sky was
         // far brighter than the city under it; a rain cloud is darker, and leaves it nearly as it is)
         float soft = L.rain || L.fog || L.snow ? 1f : Sky.clamp((L.cover - 0.6f) / 0.35f);
         float dayLight = Sky.clamp((e - 2f) / 10f);
         if (soft > 0f && dayLight > 0f) {
             float skyL = Palette.lab(Palette.mixLab(Palette.mixLab(L.cloud[0], L.cloud[1], 0.5f), L.sky[1], 1f - L.cover))[0];
-            float step = Math.max(0f, skyL * 0.94f - Palette.lab(k[Palette.NEAR])[0]) * 0.6f * soft * dayLight;
+            float step = Math.max(0f, skyL * 0.94f - Palette.lab(k[Palette.NEAR])[0]) * (L.rain ? 0.6f : 0.3f) * soft * dayLight;
             // and spread a little round the middle: the soft light and the muted colours would flatten it, and the
             // lightest, near white, would bunch up there
-            float mid = Palette.lab(k[Palette.NEAR])[0], spread = 1f + (L.rain ? 0.32f : 0.18f) * soft * dayLight;
+            float mid = Palette.lab(k[Palette.NEAR])[0], spread = 1f + (L.rain ? 0.32f : 0.12f) * soft * dayLight;
             for (int i = 0; i < k.length; i++) {
                 float[] c = Palette.lab(k[i]);
                 // the ground and the trees in front less, so the city keeps its footing
