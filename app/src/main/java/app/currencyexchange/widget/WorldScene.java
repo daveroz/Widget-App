@@ -466,7 +466,7 @@ final class WorldScene {
         clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
         Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
         float sun = d.look + (l.sunLeft ? -115f : 115f);
-        int litC = l.lit, shadeC = l.shade, roofC = l.snow ? Scene.mix(0xFFF0F3F8, l.horizon, 0.2f + 0.4f * night)
+        int litC = l.lit, shadeC = l.shade, roofC = l.snow ? Scene.mix(0xFFDCE6F8, l.horizon, 0.25f + 0.4f * night)
                 : Scene.mix(l.near, l.rim, 0.22f);
         int treeC = Scene.mix(l.front, l.near, 0.2f), treeLit = Scene.mix(l.front, l.lit, 0.35f * (1 - 0.6f * night));
         float share = (night > 0.5f ? 0.42f : 0.3f) * lights;
@@ -686,15 +686,13 @@ final class WorldScene {
      * sunlit face; a lightness step; share (of 100). The colours are the references' own; the app's final grade makes
      * them richer, as everything in the app is.
      */
-    private static final float[][] SCHEMES = {
-            {35f, 0.067f, 284f, 0.053f, 212f, 0.034f, -0.13f, 0.02f, 25f},   // peach, lavender shade, teal recesses
-            {34f, 0.041f, 250f, 0.036f, 178f, 0.030f, -0.12f, 0.05f, 17f},   // cream, steel-blue shade, mint
-            {350f, 0.068f, 286f, 0.055f, 198f, 0.036f, -0.13f, 0.01f, 11f},  // rose, lavender shade, aqua
-            {150f, 0.036f, 214f, 0.036f, 284f, 0.053f, -0.12f, 0.00f, 10f},  // pale mint, teal shade, lavender bands
-            {196f, 0.036f, 252f, 0.040f, 35f, 0.050f, 0.08f, -0.01f, 10f},   // aqua, steel-blue shade, peach slabs
-            {105f, 0.055f, 205f, 0.034f, 284f, 0.050f, -0.12f, 0.03f, 8f},   // butter, teal shade, lavender
-            {60f, 0.022f, 212f, 0.034f, 178f, 0.030f, -0.11f, 0.00f, 10f},   // warm stone, teal shade, mint
-            {300f, 0.045f, 280f, 0.075f, 212f, 0.034f, -0.12f, -0.02f, 9f}};  // lilac, periwinkle shade, teal
+    private static final float[][] SCHEMES = { // since 2.54 after the user's daylight reference (Antwerp), in OKLCH
+            {31f, 0.035f, 280f, 0.085f, 280f, 0.060f, -0.16f, 0.02f, 28f},   // cream, blue-violet shade
+            {24f, 0.075f, 280f, 0.085f, 282f, 0.070f, -0.15f, -0.04f, 20f},  // pink, blue-violet shade
+            {4f, 0.080f, 285f, 0.085f, 285f, 0.070f, -0.14f, -0.08f, 14f},   // rose, blue-violet shade
+            {277f, 0.045f, 276f, 0.085f, 277f, 0.060f, -0.12f, -0.03f, 14f}, // blue-grey, blue-violet shade
+            {321f, 0.055f, 286f, 0.080f, 280f, 0.060f, -0.12f, -0.10f, 12f}, // mauve, violet shade
+            {40f, 0.020f, 272f, 0.070f, 275f, 0.050f, -0.15f, 0.05f, 12f}};  // warm white, blue-violet shade
 
     /**
      * The schemes' colour against the references' own: the app's saturation is its own (richer than their flat pastel,
@@ -702,7 +700,7 @@ final class WorldScene {
      * in shade and the details as rich as the app's shade was, its sunlit faces as its sunlit faces were (a soft peach,
      * not salmon: 2.39 took the orange out).
      */
-    private static final float SCHEME_C = 1.35f, SCHEME_C_LIT = 0.95f;
+    private static final float SCHEME_C = 1f, SCHEME_C_LIT = 1f; // 2.54: the references' own colour (no grade over it now)
 
     private static int scheme(int pick) {
         float acc = 0;
@@ -718,8 +716,8 @@ final class WorldScene {
      * the references' own peach in the sun, lavender in shade and teal recesses (2.52, after the user: the city more of
      * a piece, each building only a little its own); at dusk and night the schemes as they are, subtler.
      */
-    private static final float DAY_SAME = 0.6f;
-    private static final float[] SHARED = {35f, 0.062f, 284f, 0.055f, 212f, 0.034f, -0.13f, 0.02f};
+    private static final float DAY_SAME = 0.3f;
+    private static final float[] SHARED = {31f, 0.040f, 280f, 0.085f, 280f, 0.060f, -0.15f, 0f};
     private static final float[][] DAY_SCHEMES = new float[SCHEMES.length][];
 
     static {
@@ -1062,7 +1060,14 @@ final class WorldScene {
             for (int i = 1; i < n; i++) path.lineTo((s[2 * i] - x0) * k, top[i] * k);
             path.close();
             int roof = tinted(roofC, sc, famK * 0.6f, jit);
-            if (dayF > 0f) roof = Palette.mixLab(roof, Palette.mixLab(roofC, schemed(roofC, sd, 1.0, jit, l.soften), 0.6f), dayF);
+            // by day most roofs terracotta and pink, as the daylight reference's old town (2.54); the rest the walls' light
+            boolean tiled = Math.floorMod(hsh >> 20, 100) < 60;
+            if (dayF > 0f) {
+                // the rest slate: a blue-grey, as the reference's other roofs
+                int own = tiled ? Palette.fromLch(Math.max(0f, Math.min(0.95f, 0.62f + jit + sd[7] * 0.5f)), 0.082f, 10f + Math.floorMod(hsh >> 12, 16))
+                        : Palette.fromLch(Math.max(0f, Math.min(0.95f, 0.56f + jit)), 0.045f, 272f);
+                roof = Palette.mixLab(roof, own, dayF);
+            }
             p.setColor(Scene.mix(weather(roof, l, wk), farHaze, fog));
             c.drawPath(path, p);
             if (glow != null) glow.drawPath(path, clear);

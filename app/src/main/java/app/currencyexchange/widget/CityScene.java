@@ -71,15 +71,19 @@ final class CityScene {
         l.night = Sky.clamp((2f - e) / 8f);
         l.lights = Sky.clamp((7f - e) / 10f);
         int[] k = Palette.city(e, L.morning);
-        float cast = L.rain ? 0.42f : L.snow ? 0.3f : L.fog ? 0.32f : Sky.clamp((L.cover - 0.6f) / 0.4f) * 0.22f;
+        // the weather over the city (2.54, after the user's rainy and snowy Berlin and cloudy New York): not greyed but
+        // turned to the weather's blue, its lightness kept (rain a navy blue, snow a deep saturated blue, heavy cloud
+        // between); fog the heavy cloud's light (2.54: it greyed a third of the way, the day's cream and pink showing
+        // through, beige beside the blue city under cloud), the distance fading into the mist
+        float cast = L.rain ? 0.55f : L.snow ? 0.7f : L.fog ? 0.75f : Sky.clamp((L.cover - 0.6f) / 0.35f) * 0.75f;
         if (cast > 0f) {
-            int veil = L.fog || L.snow ? L.sky[2] : 0xFF55607E;
+            float tc = L.rain ? 0.075f : L.snow ? 0.13f : 0.1f;
             for (int i = 0; i < k.length; i++) {
                 int c = k[i];
-                int g = Math.round(0.3f * android.graphics.Color.red(c) + 0.59f * android.graphics.Color.green(c)
-                        + 0.11f * android.graphics.Color.blue(c));
-                int grey = Scene.mix(android.graphics.Color.rgb(g, g, g), veil, 0.35f);
-                k[i] = Scene.mix(c, grey, cast * (i == Palette.FAR ? 1.3f : 1f));
+                float[] lab = Palette.lab(c);
+                // snow: the city a deeper blue under its white roofs, as the reference's
+                int blue = Palette.fromLch(L.snow ? lab[0] * 0.72f + 0.06f : lab[0], tc, 263f);
+                k[i] = Palette.mixLab(c, blue, Math.min(1f, cast * (i == Palette.FAR ? 1.3f : 1f)));
             }
             if (L.fog) k[Palette.FAR] = Scene.mix(k[Palette.FAR], L.sky[2], 0.45f);
         }
@@ -89,7 +93,7 @@ final class CityScene {
         // far brighter than the city under it; a rain cloud is darker, and leaves it nearly as it is)
         float soft = L.rain || L.fog || L.snow ? 1f : Sky.clamp((L.cover - 0.6f) / 0.35f);
         float dayLight = Sky.clamp((e - 2f) / 10f);
-        if (soft > 0f && dayLight > 0f) {
+        if (soft > 0f && dayLight > 0f && !L.snow) { // 2.54: not snow, whose city is a deep blue under white roofs
             float skyL = Palette.lab(Palette.mixLab(Palette.mixLab(L.cloud[0], L.cloud[1], 0.5f), L.sky[1], 1f - L.cover))[0];
             float step = Math.max(0f, skyL * 0.94f - Palette.lab(k[Palette.NEAR])[0]) * (L.rain ? 0.6f : 0.3f) * soft * dayLight;
             // and spread a little round the middle: the soft light and the muted colours would flatten it, and the

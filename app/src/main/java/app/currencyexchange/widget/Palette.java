@@ -32,18 +32,18 @@ final class Palette {
     /** The windows' warm glow (the video's peach), the far lights' cool cream, and the street lamps' warm light. */
     static final int WINDOW = 0xFFF8C08E, FAR_LIGHT = 0xFFE8E2FF, LAMP = 0xFFFFD6A6;
 
-    // the five lights: the sky's top, middle and horizon. Since 2.33 after the graded reference (measured in OKLCH): the
-    // night a deep navy (hue 265, not violet), darker and calmer; the blue hour navy to a violet horizon; dusk violet,
-    // a crimson-magenta and orange; the golden hour plum, coral and amber; the day a quieter, deeper blue to a pale
-    // haze. (2.31's punchier lights: night 0A0B30 141760 2B2486, blue hour 1B1672 3A2AA2 7E3FBE, dusk 4A2B9E BE46A8
-    // FF7E78, golden 6A62D6 FF86A6 FFC160, day 3C7FE6 66BFEE D6F0E4.) Since 2.40 midday after the user's two pastel
-    // references (a Miami bay and a causeway): a soft teal-cerulean top, aqua in the middle and a pale butter-yellow
-    // horizon (2.33's day: 3B70C2 67A1D6 B9D6E8).
-    private static final int[] NIGHT = {0xFF030A2B, 0xFF061645, 0xFF152861};
-    private static final int[] BLUE_HOUR = {0xFF0B1649, 0xFF1E2769, 0xFF503C8A};
-    private static final int[] DUSK = {0xFF442D7D, 0xFFBC467C, 0xFFF77C56};
-    private static final int[] GOLDEN = {0xFFB5596D, 0xFFDA645C, 0xFFF89845};
-    private static final int[] DAY = {0xFF5E9AC0, 0xFF95C4CA, 0xFFF0EBB5};
+    // the lights: the sky's top, middle and horizon. Since 2.54 after the user's reference pictures of the clocks
+    // (measured in OKLCH, before the sky's own vibrance): the night Tokyo's and Melbourne's deep navy; the blue hour
+    // between it and the dusk; the dusk Mexico City's violet, magenta and coral; the golden hour Charlotte's sunrise,
+    // red-coral to orange; the in-between Paris's periwinkle, mauve and peach; the day Antwerp's blue to a pale blue haze.
+    // (2.53's: night 030A2B 061645 152861, blue hour 0B1649 1E2769 503C8A, dusk 442D7D BC467C F77C56, golden B5596D
+    // DA645C F89845, day 5E9AC0 95C4CA F0EBB5.)
+    private static final int[] NIGHT = {0xFF04103A, 0xFF051B50, 0xFF0A245E};
+    private static final int[] BLUE_HOUR = {0xFF22186A, 0xFF3A2380, 0xFF7A3A7E};
+    private static final int[] DUSK = {0xFF4A2580, 0xFF9C3074, 0xFFCF6149};
+    private static final int[] GOLDEN = {0xFFC5434F, 0xFFD5533F, 0xFFE68A4C};
+    private static final int[] BETWEEN = {0xFF6C7DC2, 0xFFAF98AB, 0xFFD5917F};
+    private static final int[] DAY = {0xFF2681D2, 0xFF5AA4DE, 0xFFC2D0E2};
 
     /** Where each light is at its fullest (the sun's height, degrees) and how broad its bell is. */
     private static float bell(float e, float at, float width) {
@@ -56,9 +56,13 @@ final class Palette {
         return t * t * (3 - 2 * t);
     }
 
-    /** How much of each light there is with the sun {@code e} degrees up: night, blue hour, dusk, golden, day. */
+    /**
+     * How much of each light there is with the sun {@code e} degrees up: night, blue hour, dusk, golden, in-between
+     * (2.54), day.
+     */
     private static float[] weights(float e) {
-        float[] w = {1f - smooth(-15f, -9f, e), bell(e, -8f, 2.8f), bell(e, -1.5f, 2.6f), bell(e, 5f, 3.2f), smooth(6f, 20f, e)};
+        float[] w = {1f - smooth(-15f, -9f, e), bell(e, -8f, 2.8f), bell(e, -1.5f, 2.6f), bell(e, 5f, 3.0f), bell(e, 11f, 3.0f),
+                smooth(12f, 22f, e)};
         float sum = 0;
         for (float v : w) sum += v;
         for (int i = 0; i < w.length; i++) w[i] /= Math.max(1e-4f, sum);
@@ -68,13 +72,12 @@ final class Palette {
     /** The sky (top, middle, horizon) for the sun {@code e} degrees up, {@code morning} 0 (evening) to 1 (morning). */
     static int[] sky(float e, float morning) {
         float[] w = weights(e);
-        int[][] lights = {NIGHT, BLUE_HOUR, DUSK, GOLDEN, DAY};
+        int[][] lights = {NIGHT, BLUE_HOUR, DUSK, GOLDEN, BETWEEN, DAY};
         int[] out = new int[3];
         for (int k = 0; k < 3; k++) {
             float L = 0, a = 0, b = 0;
             for (int i = 0; i < lights.length; i++) {
-                float[] lab = lab(lights[i][k]);
-                if (morning > 0f && (i == 2 || i == 3)) lab = dawn(lab, morning, k);
+                float[] lab = lab(lights[i][k]); // 2.54: the morning as the evening (the references' sunrises)
                 L += w[i] * lab[0];
                 a += w[i] * lab[1];
                 b += w[i] * lab[2];
@@ -82,18 +85,6 @@ final class Palette {
             out[k] = rgb(L, a, b);
         }
         return out;
-    }
-
-    /**
-     * The morning's turn on a warm light (the rule, not a table): its warmth rotated towards rose (the horizon most),
-     * a little less colour and a little lighter, {@code m} of the way.
-     */
-    private static float[] dawn(float[] lab, float m, int stop) {
-        double turn = Math.toRadians((stop == 2 ? 16 : stop == 1 ? 10 : 6) * m); // towards pink and lilac
-        float c = (float) Math.cos(turn), s = (float) Math.sin(turn);
-        float a = lab[1] * c - lab[2] * s, b = lab[1] * s + lab[2] * c;
-        float soft = 1f - 0.1f * m;
-        return new float[]{Math.min(0.97f, lab[0] + 0.02f * m), a * soft, b * soft};
     }
 
     /** The clouds: lit edge, body. As the video's: soft streaks a little lighter than the sky behind them. */
@@ -111,67 +102,49 @@ final class Palette {
         return new int[]{rgb(lit[0], lit[1], lit[2]), rgb(body[0], body[1], body[2])};
     }
 
-    /** Each role's lightness (a share of the sky's mean), hue step bluer than the sky's top, and share of its colour. */
-    private static final float[][] ROLES = {
-            {0.96f, 23f, 0.95f},   // far
-            {0.89f, 19f, 0.89f},   // lit face
-            {0.81f, 16f, 0.82f},   // body
-            {0.67f, 3f, 0.72f},    // face in shade
-            {0.72f, 13f, 0.76f},   // streets
-            {0.66f, 8f, 0.71f},    // front: trees, palms
-            {1.04f, 10f, 0.59f},   // edges and balconies
-    };
-
     /**
-     * 2.33: each role's lightness share by full day (the night's are {@link #ROLES}'): the graded reference's daylight
-     * is punchier, its sunlit faces bright and its shaded faces deep, so the spread between them widens with the day.
+     * The city's colours for each light (2.54, after the user's reference pictures, measured in OKLCH: L, C, h for each
+     * role: far, lit face, body, face in shade, streets, front (trees), edges, rim), blended by the same weights as the
+     * sky: the night's navy with violet edges and mauve rims (Tokyo, Melbourne), the dusk's violet and purple (Mexico
+     * City), the golden hour's navy silhouettes with warm rims (Charlotte's sunrise), the in-between's violet with warm pink
+     * light (Paris), the day's cream light, blue-violet shade, mauve body and green trees (Antwerp). (Until 2.53 the city
+     * was worked out from the sky by the reference video's rule.)
      */
-    private static final float[] DAY_L = {0.96f, 1.0f, 0.8f, 0.46f, 0.6f, 0.52f, 1.04f};
+    private static final float[][][] CITY = {
+            { // night
+                    {0.30f, 0.090f, 263f}, {0.30f, 0.075f, 272f}, {0.26f, 0.075f, 268f}, {0.21f, 0.070f, 266f},
+                    {0.24f, 0.060f, 280f}, {0.18f, 0.060f, 270f}, {0.34f, 0.060f, 295f}, {0.40f, 0.060f, 320f}},
+            { // blue hour
+                    {0.36f, 0.110f, 275f}, {0.36f, 0.100f, 282f}, {0.31f, 0.100f, 280f}, {0.26f, 0.090f, 275f},
+                    {0.30f, 0.090f, 285f}, {0.22f, 0.080f, 280f}, {0.40f, 0.090f, 300f}, {0.48f, 0.100f, 330f}},
+            { // dusk
+                    {0.46f, 0.130f, 300f}, {0.44f, 0.130f, 300f}, {0.38f, 0.130f, 290f}, {0.31f, 0.100f, 288f},
+                    {0.36f, 0.110f, 295f}, {0.28f, 0.090f, 290f}, {0.50f, 0.120f, 315f}, {0.58f, 0.120f, 346f}},
+            { // golden
+                    {0.42f, 0.110f, 268f}, {0.40f, 0.130f, 262f}, {0.34f, 0.110f, 265f}, {0.29f, 0.090f, 263f},
+                    {0.32f, 0.100f, 266f}, {0.26f, 0.080f, 265f}, {0.46f, 0.090f, 290f}, {0.70f, 0.120f, 55f}},
+            { // in-between
+                    {0.58f, 0.080f, 330f}, {0.66f, 0.095f, 15f}, {0.48f, 0.100f, 315f}, {0.40f, 0.105f, 292f},
+                    {0.44f, 0.100f, 300f}, {0.34f, 0.090f, 295f}, {0.60f, 0.090f, 350f}, {0.74f, 0.100f, 30f}},
+            { // day
+                    {0.72f, 0.050f, 268f}, {0.82f, 0.045f, 30f}, {0.52f, 0.070f, 315f}, {0.40f, 0.095f, 280f},
+                    {0.42f, 0.075f, 285f}, {0.44f, 0.070f, 135f}, {0.72f, 0.050f, 20f}, {0.84f, 0.040f, 40f}}};
 
-    /**
-     * 2.40, midday after the pastel references (measured in OKLCH): each role's lightness share, hue and colour by full
-     * day: sunlit faces peach-cream, the body a soft lilac, faces in shade lavender-periwinkle, the streets a lavender
-     * grey, trees and palms periwinkle-violet, edges a pale pink, the far city a lavender haze. Lighter than 2.33's day
-     * (airy, as the references) but with more spread between sun and shade than their flat colour, and their colour kept
-     * a little under theirs since the final grade adds a third. Since 2.45 the faces in shade as light against the sunlit
-     * ones as the references' (about 0.18 darker in OKLab, not 0.3: a coloured lavender shade rather than a deep one),
-     * the body between.
-     */
-    private static final float[] PASTEL_L = {1.0f, 1.16f, 1.0f, 0.84f, 0.76f, 0.64f, 1.18f};
-    private static final float[] PASTEL_H = {305f, 48f, 330f, 282f, 285f, 280f, 15f};
-    private static final float[] PASTEL_C = {0.04f, 0.05f, 0.034f, 0.066f, 0.04f, 0.09f, 0.035f};
-
-    /** The city's colours, by role ({@link #FAR} ... {@link #RIM}), worked out from the sky by the video's rule. */
+    /** The city's colours, by role ({@link #FAR} ... {@link #RIM}), for the sun {@code e} degrees up. */
     static int[] city(float e, float morning) {
-        int[] sky = sky(e, morning);
-        float[] top = lch(sky[0]), hor = lch(sky[2]);
-        float mean = (top[0] + hor[0]) / 2f;
-        float day = smooth(4f, 18f, e), night = 1f - smooth(-12f, -2f, e);
-        // 2.33: with the sun low the city stands against the bright sky, backlit, deep (the reference's sunset)
-        float backlit = bell(e, 3f, 6f);
+        float[] w = weights(e);
         int[] out = new int[8];
-        for (int i = 0; i < ROLES.length; i++) {
-            // 2.33, after the graded reference: deeper, so the lights and the sky stand out (by day 0.88 of 2.31's, at
-            // night a faint moonlit lift instead of 2.31's strong one); calmer at night
-            float share = ROLES[i][0] + (DAY_L[i] - ROLES[i][0]) * day;
-            float g = smooth(6f, 16f, e);
-            share += (PASTEL_L[i] - share) * g; // 2.40: midday's pastel lightness
-            float L = mean * share * (1f - 0.12f * day) * (1f - 0.34f * backlit) + 0.02f * night;
-            float h = Math.max(258f, Math.min(290f, top[2] - ROLES[i][1])); // within the blue to indigo band
-            float C = Math.max(0.03f + 0.015f * night, top[1] * ROLES[i][2] * (1f - 0.28f * day)) * 1.1f;
-            out[i] = fromLch(Math.min(0.9f, L), C, h);
-            if (g > 0f) {
-                // by full day the city as the pastel references paint it (2.40; 2.37 to 2.39 a daylight grey), blended
-                // in OKLab (no green on the way), each building's own material on top
-                float tc = PASTEL_C[i], th = PASTEL_H[i];
-                double r1 = Math.toRadians(h), r2 = Math.toRadians(th);
-                float a1 = (float) (C * Math.cos(r1)), b1 = (float) (C * Math.sin(r1));
-                float a2 = (float) (tc * Math.cos(r2)), b2 = (float) (tc * Math.sin(r2));
-                out[i] = rgb(Math.min(0.92f, L), a1 + (a2 - a1) * g, b1 + (b2 - b1) * g);
+        for (int r = 0; r < 8; r++) {
+            float L = 0, a = 0, b = 0;
+            for (int i = 0; i < CITY.length; i++) {
+                float[] c = CITY[i][r];
+                double h = Math.toRadians(c[2]);
+                L += w[i] * c[0];
+                a += w[i] * (float) (c[1] * Math.cos(h));
+                b += w[i] * (float) (c[1] * Math.sin(h));
             }
+            out[r] = rgb(L, a, b);
         }
-        // the rim along the roofs: the horizon's warmth, light
-        out[RIM] = fromLch(Math.min(0.94f, mean * 1.34f + 0.03f * night), hor[1] * 0.38f, hor[2]);
         return out;
     }
 
