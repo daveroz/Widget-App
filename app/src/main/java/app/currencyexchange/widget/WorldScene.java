@@ -539,17 +539,21 @@ final class WorldScene {
             else {
                 double lit = Math.cos(Math.toRadians(d.facing[i] - sun));
                 base = lit > 0.1 ? litC : lit < -0.1 ? shadeC : l.near;
+                if (l.diffuse > 0f) base = Palette.mixLab(base, l.near, 0.45f * l.diffuse); // soft light (2.45)
             }
             if ((kind == LM || kind == LM_LATTICE || kind == LM_GIRDER) && d.facing[i] >= 0
                     && Math.cos(Math.toRadians(d.facing[i] - sun)) > 0.1) {
-                // by day a landmark's faces in the sun in the references' peach (2.45), as warm as the buildings round it
-                base = Palette.mixLab(base, schemed(base, SCHEMES[0], 1.0, 0f), smoothF(6f, 16f, l.e) * (l.snow ? 0.5f : 1f));
+                // by day a landmark's faces in the sun in the references' peach (2.45), as warm as the buildings round
+                // it; softer in rain or under full cloud, with no sun on them
+                base = Palette.mixLab(base, schemed(base, SCHEMES[0], 1.0, 0f, 0f),
+                        smoothF(6f, 16f, l.e) * (l.snow ? 0.5f : 1f) * (1f - 0.7f * l.diffuse));
             }
             if (kind == LM || kind == LM_ROOF || kind == LM_LATTICE || kind == LM_GIRDER) {
                 int t = tint(base, d.hue[i], d.chroma[i]);
                 base = Scene.mix(t, base, 0.5f * smoothF(6f, 16f, l.e)); // by day half its own colour (2.39: less orange)
             }
             if (kind == LM_GLASS) base = Scene.mix(base, shadeC, 0.4f);
+            base = weather(base, l, l.wet * (0.4f + 0.6f * smoothF(6f, 16f, l.e)));
             int col = Scene.mix(base, farHaze, fog);
             poly(path, s, x0, k);
             if (d.main[i] && kind != LM_GLASS && lights > 0.05f) col = screen(col, MOON, 0.1f * lights); // the hero: a touch of moonlight, to stand out
@@ -727,14 +731,30 @@ final class WorldScene {
     /**
      * By full day: a face at the palette's lightness for it ({@code base}), in its scheme's light or shade colour, or one
      * turned edge-on to the sun between them the short way round the hue circle (peach to lavender through rose, never
-     * through grey).
+     * through grey). Under cloud or rain ({@code diffuse}) there's no sun and no shade: every face drifts to the middle.
      */
-    private static int schemed(int base, float[] sc, double lit, float jit) {
+    private static int schemed(int base, float[] sc, double lit, float jit, float diffuse) {
         float L = Math.max(0f, Math.min(0.95f, Palette.lab(base)[0] * (1f + jit) + sc[7]));
-        if (lit > 0.1) return Palette.fromLch(L, sc[1] * SCHEME_C_LIT, sc[0]);
-        if (lit < -0.1) return Palette.fromLch(L, sc[3] * SCHEME_C, sc[2]);
+        float t = lit > 0.1 ? 0f : lit < -0.1 ? 1f : 0.5f;
+        t += (0.5f - t) * 0.45f * diffuse;
         float dh = ((sc[2] - sc[0] + 540f) % 360f) - 180f;
-        return Palette.fromLch(L, (sc[1] * SCHEME_C_LIT + sc[3] * SCHEME_C) / 2f, (sc[0] + dh / 2f + 360f) % 360f);
+        float C = sc[1] * SCHEME_C_LIT + (sc[3] * SCHEME_C - sc[1] * SCHEME_C_LIT) * t;
+        return Palette.fromLch(L, C, (sc[0] + dh * t + 360f) % 360f);
+    }
+
+    /**
+     * A colour under the weather (2.45): under cloud, rain or fog the city's colours muted (rain most) and drawn towards
+     * the sky's own grey-blue ({@code l.veil}) and a little towards its lightness, so the city sits under its sky rather
+     * than in sunshine under a grey one. {@code k} how much (the weather's share, less at night, when the palette has
+     * greyed it already).
+     */
+    private static int weather(int c, CityScene.Light l, float k) {
+        if (k <= 0f) return c;
+        float[] x = Palette.lab(c), v = Palette.lab(l.veil);
+        float keep = 1f - 0.5f * k;
+        float a = x[1] * keep + v[1] * 0.3f * k, b = x[2] * keep + v[2] * 0.3f * k;
+        float L = (x[0] + (v[0] - x[0]) * 0.1f * k) * (1f - 0.05f * k); // wet: a touch darker
+                return Palette.rgb(Math.max(0f, Math.min(0.97f, L)), a, b);
     }
 
     /** How far apart a wall's floors are on screen, in pixels, once merged (up to three) where too fine. */
@@ -939,12 +959,15 @@ final class WorldScene {
         int type = Math.floorMod(hsh >> 16, 100) < 50 ? 0 : Math.floorMod(hsh >> 16, 100) < 80 ? 1 : 2;
         float jit = (Math.floorMod(hsh >> 8, 1000) / 1000f * 2f - 1f) * (0.03f + 0.03f * dayF);
         float famK = (0.35f + 0.65f * dayF) * (1f - 0.25f * l.night);
+        float wk = l.wet * (0.4f + 0.6f * dayF);
         for (int a = 0; a < cnt; a++) {
             int i = wi[a], j = (i + 1) % n;
             double lit = Math.cos(Math.toRadians(wf[a] - sun));
             int pal = lit > 0.1 ? litC : lit < -0.1 ? shadeC : l.near;
+            if (l.diffuse > 0f) pal = Palette.mixLab(pal, l.near, 0.45f * l.diffuse); // soft light: sun and shade nearer
             int base = tinted(pal, sc, famK, jit);
-            if (dayF > 0f) base = Palette.mixLab(base, schemed(pal, sc, lit, jit), dayF);
+            if (dayF > 0f) base = Palette.mixLab(base, schemed(pal, sc, lit, jit, l.diffuse), dayF);
+            base = weather(base, l, wk);
             int col = Scene.mix(base, farHaze, fog);
             float ax = (s[2 * i] - x0) * k, ay = s[2 * i + 1] * k, bx = (s[2 * j] - x0) * k, by = s[2 * j + 1] * k;
             float atx = ax, aty = top[i] * k, btx = bx, bty = top[j] * k;
@@ -968,7 +991,7 @@ final class WorldScene {
                 // foot, lighter towards its top in the sky's light
                 melt = true;
                 footTo = Scene.mix(shadeC, farHaze, fog);
-                headTo = Scene.mix(0xFFFFF6EE, farHaze, fog);
+                headTo = Scene.mix(Palette.mixLab(0xFFFFF6EE, Scene.mix(l.veil, 0xFFFFFFFF, 0.4f), l.wet), farHaze, fog);
                 p.setShader(new LinearGradient(0, footY, 0, topY, Scene.mix(col, footTo, 0.16f * dayF),
                         Scene.mix(col, headTo, 0.14f * dayF), Shader.TileMode.CLAMP));
             }
@@ -978,7 +1001,7 @@ final class WorldScene {
                 float pitch = floorPitch(((ay - aty) + (by - bty)) / 2f, hm);
                 float amt = dayF * (1f - clamp(fog / 0.45f)) * smoothF(2.2f, 3.4f, pitch);
                 if (amt > 0.05f) {
-                    int det = Scene.mix(col, Scene.mix(detail(base, sc, lit, pitch), farHaze, fog), amt);
+                    int det = Scene.mix(col, Scene.mix(weather(detail(base, sc, lit, pitch), l, wk), farHaze, fog), amt);
                     float wm = (float) Math.hypot(X[j] - X[i], Z[j] - Z[i]);
                     facade(c, p, path, ax, ay, bx, by, atx, aty, btx, bty, wm, hm, type,
                             Scene.mix(det, footTo, 0.16f * dayF), Scene.mix(det, headTo, 0.14f * dayF), footY, topY);
@@ -1013,8 +1036,8 @@ final class WorldScene {
             for (int i = 1; i < n; i++) path.lineTo((s[2 * i] - x0) * k, top[i] * k);
             path.close();
             int roof = tinted(roofC, sc, famK * 0.6f, jit);
-            if (dayF > 0f) roof = Palette.mixLab(roof, Palette.mixLab(roofC, schemed(roofC, sc, 1.0, jit), 0.6f), dayF);
-            p.setColor(Scene.mix(roof, farHaze, fog));
+            if (dayF > 0f) roof = Palette.mixLab(roof, Palette.mixLab(roofC, schemed(roofC, sc, 1.0, jit, l.diffuse), 0.6f), dayF);
+            p.setColor(Scene.mix(weather(roof, l, wk), farHaze, fog));
             c.drawPath(path, p);
             if (glow != null) glow.drawPath(path, clear);
             if (mask != null) mask.drawPath(path, clear);
