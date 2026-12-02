@@ -144,7 +144,9 @@ final class Sky {
             float low = 1f - clamp((sAlt - 1f) / 11f); // 1 at the horizon, 0 from 12 degrees up
             float sunR = S * (0.042f + 0.05f * low);
             float sx = w * (0.5f + 0.42f * (float) Math.sin(sAz)), sy = h * (hz - (hz - 0.08f) * clamp(sAlt / 60f));
-            float vis = (1f - 0.75f * cover) * clamp((sAlt + 4f) / 3f);
+            // 2.53: the disc bright whatever the clouds (they hide it where they pass, drawn over it); only a sky nearly
+            // all cloud veils it (before, any cloud made it see-through, a grey disc with a bright rim)
+            float vis = (1f - 0.75f * smooth01((cover - 0.7f) / 0.3f)) * clamp((sAlt + 4f) / 3f);
             float under = clamp(-sAlt / 4f); // just below the horizon: deeper
             int core = Scene.mix(Scene.mix(0xFFFFFFF6, 0xFFFFF6B4, low), 0xFFFFE6A0, under);
             int edge = Scene.mix(Scene.mix(0xFFFFF2D2, 0xFFFFDA74, low), 0xFFFFB066, under);
@@ -301,8 +303,20 @@ final class Sky {
         p.setShader(new RadialGradient(w * 0.5f, h * 0.5f, Math.max(w, h) * 0.62f, 0x44000000, 0x00000000, Shader.TileMode.CLAMP));
         fc.drawRect(0, 0, w, h, p);
         p.setShader(null);
+        if (L.sunVis > 0f) { // the sun shines through the shade behind the text (2.53: it dimmed it to a dull disc)
+            Paint cut = new Paint(Paint.ANTI_ALIAS_FLAG);
+            cut.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT));
+            cut.setShader(new RadialGradient(L.sunX, L.sunY, L.sunR * 2.6f, new int[]{0xFF000000, 0xFF000000, 0x00000000},
+                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+            fc.drawCircle(L.sunX, L.sunY, L.sunR * 2.6f, cut);
+        }
         WorldScene.punch(L.back, 0f, 0.25f); // the sky a little more vivid, as the graded reference's (2.33)
         return L;
+    }
+
+    private static float smooth01(float x) {
+        float t = clamp(x);
+        return t * t * (3 - 2 * t);
     }
 
     /** The stars at {@code t} seconds, each twinkling at its own pace. */
