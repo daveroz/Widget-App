@@ -2288,94 +2288,11 @@ final class CityScene {
     }
 
     /**
-     * A helicopter (2.27, after the video) passing now and then: seen from the side, nose a little down, its cabin with
-     * dark windows, a tail boom ending in a ring, skids below, the light catching its top edge, and its rotor a blur
-     * over it; at night a red light blinking on it and a white strobe.
+     * A helicopter passing now and then (2.27, after the video; since 2.56 the user's 3D model, flown as a helicopter
+     * flies: {@link Heli}).
      */
     static void helicopter(Canvas c, Sky.Layers L, Light l, float t, long seed, float px) {
-        if (L.cover > 0.92f || L.fog || (L.rain && L.cover > 0.7f)) return;
-        Random r = new Random(seed ^ 0x4E11L);
-        float period = 95 + r.nextInt(70), cross = 13 + r.nextInt(6), phase = r.nextFloat() * period;
-        float f = ((t + phase) % period) / cross;
-        if (f >= 1f) return;
-        boolean right = r.nextBoolean();
-        float dir = right ? 1 : -1, s = px * 1.2f, len = 13 * s;
-        float w = L.w, h = L.h;
-        float x = right ? (-0.2f + 1.4f * f) * w : (1.2f - 1.4f * f) * w;
-        float y = h * (0.27f + r.nextFloat() * 0.12f) + (float) Math.sin(t * 1.7f) * 0.6f * s;
-        int body = Scene.mix(l.near, l.lit, 0.3f * (1 - l.night)), dark = Scene.mix(body, 0xFF000000, 0.45f);
-        int rim = Scene.mix(l.lit, 0xFFFFFFFF, 0.35f);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        c.save();
-        c.translate(x, y);
-        c.scale(dir, 1);
-        c.rotate(5f); // nose a little down, flying forward
-        // the rotor: a thin blur over it, a blade glinting as it turns
-        p.setColor(Scene.alpha(body, 0.32f));
-        c.drawOval(-0.5f * len, -3.35f * s, 0.62f * len, -2.75f * s, p);
-        float blade = (float) Math.sin(t * 37f);
-        p.setColor(Scene.alpha(dark, 0.6f));
-        c.drawRect(-0.45f * len * Math.abs(blade), -3.15f * s, 0.55f * len * Math.abs(blade), -2.95f * s, p);
-        p.setColor(dark);
-        c.drawRect(-0.03f * len, -3f * s, 0.05f * len, -2.2f * s, p); // the mast
-        // the tail boom and its ring
-        Path boom = new Path();
-        boom.moveTo(-0.16f * len, -1.6f * s);
-        boom.lineTo(-0.6f * len, -1.25f * s);
-        boom.lineTo(-0.6f * len, -0.55f * s);
-        boom.lineTo(-0.16f * len, 0.4f * s);
-        boom.close();
-        p.setColor(body);
-        c.drawPath(boom, p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1f, 0.55f * s));
-        c.drawCircle(-0.64f * len, -1.05f * s, 1.15f * s, p);
-        p.setStyle(Paint.Style.FILL);
-        Path fin = new Path();
-        fin.moveTo(-0.6f * len, -1.4f * s);
-        fin.lineTo(-0.7f * len, -3.2f * s);
-        fin.lineTo(-0.62f * len, -3.2f * s);
-        fin.lineTo(-0.52f * len, -1.4f * s);
-        fin.close();
-        c.drawPath(fin, p);
-        // the cabin, rounder at the nose
-        RectF cab = new RectF(-0.2f * len, -2.4f * s, 0.44f * len, 1.6f * s);
-        c.drawRoundRect(cab, 2.2f * s, 2.0f * s, p);
-        // its windows, dark, and the windscreen
-        p.setColor(Scene.alpha(0xFF000000, 0.5f));
-        for (int i = 0; i < 3; i++) {
-            float wx = -0.08f * len + i * 0.12f * len;
-            c.drawRoundRect(wx, -1.5f * s, wx + 0.085f * len, -0.3f * s, 0.3f * s, 0.3f * s, p);
-        }
-        Path screen = new Path();
-        screen.moveTo(0.3f * len, -1.6f * s);
-        screen.lineTo(0.41f * len, -0.9f * s);
-        screen.lineTo(0.42f * len, -0.2f * s);
-        screen.lineTo(0.3f * len, -0.2f * s);
-        screen.close();
-        c.drawPath(screen, p);
-        // the light catching its top edge
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(Math.max(1f, 0.45f * s));
-        p.setColor(Scene.alpha(rim, 0.55f * (1 - 0.6f * l.night)));
-        c.drawLine(-0.12f * len, -2.35f * s, 0.34f * len, -2.2f * s, p);
-        // the skids
-        p.setColor(dark);
-        p.setStrokeWidth(Math.max(1f, 0.4f * s));
-        c.drawLine(-0.14f * len, 2.6f * s, 0.34f * len, 2.6f * s, p);
-        c.drawLine(-0.02f * len, 1.5f * s, -0.04f * len, 2.6f * s, p);
-        c.drawLine(0.24f * len, 1.5f * s, 0.26f * len, 2.6f * s, p);
-        p.setStyle(Paint.Style.FILL);
-        if (l.night > 0.2f) { // its lights
-            float blink = (float) Math.pow(0.5f + 0.5f * Math.sin(t * 5f), 4);
-            p.setColor(Scene.alpha(BEACON, l.night * blink));
-            c.drawCircle(-0.05f * len, 1.8f * s, 0.6f * s, p);
-            float strobe = ((t * 1000) % 1100) < 80 ? 1f : 0f;
-            p.setColor(Scene.alpha(0xFFFFFFFF, l.night * strobe));
-            c.drawCircle(-0.68f * len, -3.2f * s, 0.6f * s, p);
-        }
-        c.restore();
+        Heli.draw(c, L, l, t, seed, px);
     }
 
     /**
