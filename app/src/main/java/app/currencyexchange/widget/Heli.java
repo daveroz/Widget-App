@@ -296,25 +296,36 @@ final class Heli {
 
         // the light: the sun's side, from a little behind the camera (as the buildings' lit faces), less of it under cloud
         float day = Sky.clamp((l.e + 4f) / 14f), soft = l.diffuse;
-        float Lx = (l.sunLeft ? -0.62f : 0.62f), Ly = 0.45f + 0.35f * day, Lz = -0.5f;
+        // (mostly from the front: the walls facing the camera are the city's lit ones)
+        float Lx = (l.sunLeft ? -0.5f : 0.5f), Ly = 0.5f + 0.3f * day, Lz = -0.8f;
         float ll = (float) Math.sqrt(Lx * Lx + Ly * Ly + Lz * Lz);
         Lx /= ll; Ly /= ll; Lz /= ll;
+        // its colours are the city's (2.57; it was white with a fifth of the light's colour, so a sunlit white at dawn
+        // over a navy and violet city): its white paint lit as the buildings' lit faces are, a little lighter by day for
+        // being white, and in shade as theirs are; its trim and mast darker, its glass the shade with the sky in it
+        float dayK = Sky.clamp((l.e - 6f) / 14f); // how much of a high sun there is
         int[] lit = new int[4], shade = new int[4];
-        int[] base = {0xFFEEEDF1, 0xFF2B2F3D, 0xFF7B7F8D, Scene.mix(0xFF1C273D, l.mid, 0.3f)};
-        int night = 0xFF141A33;
-        float nightK = 0.6f * l.night; // at night a dark shape, still to be made out against the sky
-        for (int k = 0; k < 4; k++) {
-            int b = base[k];
-            int li = Palette.mixLab(b, l.lit, k == PAINT ? 0.22f : 0.12f);
-            int sh = Palette.mixLab(Scene.mix(b, 0xFF000000, k == PAINT ? 0.4f : 0.25f), l.shade, k == PAINT ? 0.5f : 0.3f);
-            if (soft > 0f) { // under cloud the light comes from all the sky: less between sun and shade, a little veiled
-                li = Scene.mix(li, Palette.mixLab(li, sh, 0.35f), soft);
-                li = Scene.mix(li, l.veil, 0.12f * soft);
-                sh = Scene.mix(sh, l.veil, 0.1f * soft);
+        lit[PAINT] = Palette.mixLab(l.lit, 0xFFFFFFFF, 0.08f + 0.32f * dayK);
+        // white paint in shade still takes a lot of the sky's light: lighter than a wall's shade by day
+        shade[PAINT] = Palette.mixLab(Palette.mixLab(l.shade, l.lit, 0.12f + 0.3f * dayK), L.sky[1], 0.2f * dayK);
+        lit[DARK] = Palette.mixLab(l.shade, 0xFF000000, 0.3f);
+        shade[DARK] = Palette.mixLab(l.shade, 0xFF000000, 0.5f);
+        lit[MID] = Palette.mixLab(l.near, l.lit, 0.2f);
+        shade[MID] = Palette.mixLab(l.shade, 0xFF000000, 0.15f);
+        lit[GLASS] = Palette.mixLab(l.shade, L.sky[1], 0.35f);
+        shade[GLASS] = Palette.mixLab(l.shade, 0xFF000000, 0.3f);
+        if (soft > 0f) { // under cloud the light comes from all the sky: less between sun and shade, a little veiled
+            for (int k = 0; k < 4; k++) {
+                lit[k] = Scene.mix(Scene.mix(lit[k], Palette.mixLab(lit[k], shade[k], 0.35f), soft), l.veil, 0.12f * soft);
+                shade[k] = Scene.mix(shade[k], l.veil, 0.1f * soft);
             }
-            lit[k] = Scene.mix(li, night, nightK);
-            shade[k] = Scene.mix(sh, night, nightK * 0.9f);
         }
+        // and a low sun rims what faces it in the city's rim colour, as it does the roofs and the edges of the buildings:
+        // the sun in the sky ahead, on its side, low
+        float rimK = (1f - dayK) * (1f - soft) * (1f - l.night);
+        float Rx = l.sunLeft ? -0.8f : 0.8f, Ry = Math.max(0.12f, (float) Math.sin(Math.toRadians(Math.max(0f, l.e)))), Rz = 0.55f;
+        float rl = (float) Math.sqrt(Rx * Rx + Ry * Ry + Rz * Rz);
+        Rx /= rl; Ry /= rl; Rz /= rl;
 
         // the faces turned to the camera and the skids' stretches, far to near
         int nk = 0;
@@ -357,7 +368,7 @@ final class Heli {
                 hubZ = Z + m.hx * Az + m.hy * Uz + m.hz * Fz;
         boolean below = -hubX * Ux - hubY * Uy - hubZ * Uz < 0f;
         float spin = (float) (t * 2.0 * Math.PI * 1.35); // as a camera catches it: turning steadily, not a blur alone
-        int bladeC = Scene.mix(Scene.mix(0xFF2B2F3D, l.mid, 0.25f), night, nightK);
+        int bladeC = Scene.mix(shade[DARK], L.sky[1], 0.15f);
         if (below) rotor(c, p, m, hubX, hubY, hubZ, Ax, Ay, Az, Ux, Uy, Uz, Fx, Fy, Fz, focal, cx, hy, spin, bladeC, ppm);
 
         p.setStyle(Paint.Style.FILL_AND_STROKE); // a hair larger, so the seams between faces never show
@@ -386,7 +397,11 @@ final class Heli {
             float sky = 0.5f + 0.5f * NY;
             float kk2 = Math.min(1f, 0.08f + 0.92f * sun + 0.3f * sky * (0.4f + 0.6f * soft));
             int col = Scene.mix(shade[k], lit[k], kk2);
-            if (k == GLASS) col = Scene.mix(col, Scene.mix(L.sky[1], night, nightK), 0.18f + 0.22f * Math.max(0f, NY));
+            if (k == GLASS) col = Scene.mix(col, L.sky[1], 0.12f + 0.2f * Math.max(0f, NY));
+            if (rimK > 0f && k != GLASS) {
+                float rd = NX * Rx + NY * Ry + NZ * Rz;
+                if (rd > 0.25f) col = Scene.mix(col, l.rim, rimK * (k == DARK ? 0.45f : 0.85f) * Math.min(1f, (rd - 0.25f) / 0.55f));
+            }
             if (l.night > 0f && NY < 0f) col = Scene.mix(col, CITY_GLOW, 0.35f * l.night * -NY); // the lit city under it
             p.setColor(col);
             PATH.reset();
