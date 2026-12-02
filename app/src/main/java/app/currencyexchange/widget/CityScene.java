@@ -46,6 +46,13 @@ final class CityScene {
         int cloudTop, cloudUnder, horizon;
         /** The sky's middle (2.30), for the water to take. */
         int mid;
+        /**
+         * The weather's light (2.45): how soft it is (0 a clear sun, 1 under cloud, rain or fog: no sun and shade, the
+         * sky lighting every face alike), how far it mutes the city's colours, and the colour it mutes them to (the
+         * cloud's own grey-blue with the sky's, so the city sits under its sky).
+         */
+        float diffuse, wet;
+        int veil;
     }
 
     /** The windows' glow (since 2.29 the video's peach), floodlights, and the red beacons. */
@@ -90,6 +97,9 @@ final class CityScene {
         l.cloudUnder = L.cloud[1];
         l.horizon = L.sky[2];
         l.mid = L.sky[1];
+        l.diffuse = L.rain || L.fog || L.snow ? 1f : Sky.clamp((L.cover - 0.6f) / 0.35f);
+        l.wet = L.rain ? 1f : L.fog ? 0.8f : L.snow ? 0.55f : 0.35f * l.diffuse;
+        l.veil = L.fog || L.snow ? L.sky[2] : Palette.mixLab(L.cloud[1], L.sky[1], 0.5f);
         return l;
     }
 
