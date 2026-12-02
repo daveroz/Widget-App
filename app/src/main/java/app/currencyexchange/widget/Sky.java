@@ -271,7 +271,8 @@ final class Sky {
                 L.sx[i] = sr.nextFloat() * w;
                 L.sy[i] = sr.nextFloat() * h * (hz - 0.06f);
             }
-            L.ss[i] = (0.35f + sr.nextFloat() * 0.6f) * px * 1.15f;
+            // 2.55: smaller, after the user (0.40 to 1.09 dp across, now 0.25 to 0.69), never under a pixel across
+            L.ss[i] = Math.max(0.6f, (0.22f + sr.nextFloat() * 0.38f) * px * 1.15f);
             L.sa[i] = (0.3f + sr.nextFloat() * 0.7f) * stars;
             if (moonR > 0 && Math.hypot(L.sx[i] - moonX, L.sy[i] - moonY) < moonR * 1.35f) L.sa[i] = 0; // never over it
             L.sb[i] = sr.nextFloat() < 0.08f;
@@ -343,9 +344,9 @@ final class Sky {
             float tw = 0.74f + 0.26f * (float) Math.sin(t * 6.2832f * L.sf[i] + L.sp[i]); // a gentler twinkle (2.33)
             float a = L.sa[i] * tw, size = L.ss[i];
             if (L.sb[i]) {
-                p.setShader(new RadialGradient(L.sx[i], L.sy[i], size * 3.5f, Scene.alpha(0xFFDCE6FF, 0.35f * a),
+                p.setShader(new RadialGradient(L.sx[i], L.sy[i], size * 3f, Scene.alpha(0xFFDCE6FF, 0.35f * a),
                         0x00DCE6FF, Shader.TileMode.CLAMP));
-                c.drawCircle(L.sx[i], L.sy[i], size * 3.5f, p);
+                c.drawCircle(L.sx[i], L.sy[i], size * 3f, p);
                 p.setShader(null);
                 size *= 1.3f;
             }
