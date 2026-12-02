@@ -57,8 +57,9 @@ Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab ba
   converter as the first comma goes in, and a typed comma counts as the decimal point), the
   swap as a glass icon disc, and MARKET and Visa as lines of a list card, their figures in polished silver.
 - **A face that reacts** (2.45, `Face`): at the top of every page and of the converter, where the crystal globe was, a
-  face from the user's emoji pack (30 faces traced into vector drawables, `res/drawable/emo_*.xml`, by
-  `tools/emoji/trace.py` from `art/emoji`, in the Rates widget's mood-icon white) on its glass disc. It smiles at rest
+  face from the user's emoji pack (30 solid white faces, each with what sits round it: a crown, a Z, a heart, sound
+  waves, a thought bubble; traced into vector drawables, `res/drawable/emo_*.xml`, by `tools/emoji/trace.py` from
+  `art/emoji`, in the Rates widget's mood-icon white) on its glass disc. It smiles at rest
   and cross-fades, with a small pop, to what fits what you do: happy as the app opens, a wink at a new tab, thinking
   while you type the fee or the converter's amount or while the data comes in, approval when it's saved or done,
   excited at a new city or currency, and in the converter a straight face for nothing typed, confused with no rate yet,
