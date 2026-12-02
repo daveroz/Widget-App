@@ -38,10 +38,9 @@ final class Fetcher {
         refreshAll(ctx, false);
     }
 
-    /** @param force true when the user asked for it (Save & refresh): ignores the weather minimum gap */
+    /** @param force true when the user asked for it (Save & refresh): ignores the skies' minimum gap */
     static void refreshAll(Context ctx, boolean force) {
         boolean any = false;
-        Locator.refreshFromLastKnown(ctx); // best effort: the system may refuse this while the app is in the background
         String to = Store.to(ctx).trim();
         StringBuilder geoErr = new StringBuilder();
 
@@ -75,24 +74,6 @@ final class Fetcher {
             if (!visaDue) continue;
             double v = visaRate(ctx, from, to);
             if (!Double.isNaN(v)) Store.putVisa(ctx, from, to, v);
-        }
-
-        // Weather
-        try {
-            double[] ll = Store.weatherLatLon(ctx);
-            if (Double.isNaN(ll[0])) {
-                Store.sp(ctx).edit().putString("wxErr", "no location yet - allow location access in the app").apply();
-            } else if (!force && Store.weather(ctx) != null
-                    && System.currentTimeMillis() - Store.sp(ctx).getLong("wxTs", 0L) < WEATHER_MIN_GAP_MS) {
-                any = true; // fresh enough
-            } else {
-                Store.sp(ctx).edit().putLong("wxTs", System.currentTimeMillis()).apply();
-                weather(ctx, ll[0], ll[1]);
-                Store.sp(ctx).edit().remove("wxErr").apply();
-                any = true;
-            }
-        } catch (Exception e) {
-            Store.sp(ctx).edit().putString("wxErr", e.getMessage() == null ? e.toString() : e.getMessage()).apply();
         }
 
         // The clock cities' skies (their cloud cover and weather), for the world clocks' backgrounds
@@ -447,20 +428,4 @@ final class Fetcher {
         return Double.NaN;
     }
 
-    /**
-     * Open-Meteo forecast: free, no key. Current temperature and weather code, plus the chance of rain
-     * for each hour of today and tomorrow (unix times, so the widget can pick the coming hours when it draws).
-     */
-    private static void weather(Context ctx, double lat, double lon) throws Exception {
-        String url = "https://api.open-meteo.com/v1/forecast?latitude=" + String.format(Locale.US, "%.4f", lat)
-                + "&longitude=" + String.format(Locale.US, "%.4f", lon)
-                + "&current=temperature_2m,weather_code"
-                + "&hourly=precipitation_probability&forecast_days=2&timeformat=unixtime&timezone=auto";
-        JSONObject root = new JSONObject(Net.get(url));
-        JSONObject cur = root.getJSONObject("current");
-        JSONObject hourly = root.optJSONObject("hourly");
-        Store.putWeather(ctx, cur.getDouble("temperature_2m"), cur.optInt("weather_code", -1),
-                hourly == null ? null : hourly.optJSONArray("time"),
-                hourly == null ? null : hourly.optJSONArray("precipitation_probability"));
-    }
 }

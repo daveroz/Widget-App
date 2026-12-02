@@ -10,7 +10,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -210,11 +209,12 @@ public class MainActivity extends Activity {
         updatePermissionCards();
         updateStatus();
 
+        Store.forgetLocation(this); // 2.51: the app no longer uses where you are; what it saved goes
+
         // First launch: ask for everything the widgets need in one go.
         if (!Store.sp(this).getBoolean("permAsked", false)) {
             Store.sp(this).edit().putBoolean("permAsked", true).apply();
             List<String> need = new ArrayList<>();
-            if (!Locator.allowed(this)) need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
             if (!CalendarData.allowed(this)) need.add(Manifest.permission.READ_CALENDAR);
             if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_ALL);
             else askBackground();
@@ -565,11 +565,6 @@ public class MainActivity extends Activity {
         resumed = true;
         updatePermissionCards();
         Context app = getApplicationContext();
-        if (Locator.allowed(this)) {
-            boolean moved = Locator.refreshFromLastKnown(app);
-            if (Double.isNaN(Store.weatherLatLon(app)[0])) fetchLocation();
-            else if (moved || Store.weather(app) == null) refreshNow(null);
-        }
         CalendarWidgetProvider.updateAll(app);
         SoundWidgetProvider.refresh(app); // media access may have just been turned on
         SoundWidgetProvider.updateAll(app);
@@ -619,10 +614,6 @@ public class MainActivity extends Activity {
         askBackground();
         Context app = getApplicationContext();
         CalendarWidgetProvider.updateAll(app);
-        if (Locator.allowed(this)) {
-            if (!Locator.refreshFromLastKnown(app)) fetchLocation();
-            refreshNow("Finding you…");
-        }
         LiveService.ensure(app);
     }
 
@@ -672,12 +663,9 @@ public class MainActivity extends Activity {
 
     private void updatePermissionCards() {
         accessList.removeAllViews();
-        boolean loc = Locator.allowed(this);
-        accessRow(true, Glyph.PIN, "Location", loc ? "Weather and sunrise follow where you are"
-                : "For the weather and sunrise where you are", loc,
-                v -> requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_ALL));
+        // no Location row since 2.51: nothing the app shows needs where you are (each clock is its own city)
         boolean cal = CalendarData.allowed(this);
-        accessRow(false, Glyph.CALENDAR, "Calendar", cal ? "The Calendar widget shows your next events"
+        accessRow(true, Glyph.CALENDAR, "Calendar", cal ? "The Calendar widget shows your next events"
                 : "For the Calendar widget. Events never leave your phone", cal,
                 v -> requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, REQ_ALL));
         android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -789,9 +777,6 @@ public class MainActivity extends Activity {
         String visaErr = Store.sp(this).getString("visaErr", "");
         statusRow(false, "Visa rate", visaErr.isEmpty(), visaErr.isEmpty() ? "Live rate from Visa" : visaErr);
 
-        String wxErr = Store.sp(this).getString("wxErr", "");
-        statusRow(false, "Weather", wxErr.isEmpty() && Store.weather(this) != null,
-                !wxErr.isEmpty() ? wxErr : (Store.weather(this) == null ? "Waiting for first update" : "Open-Meteo"));
 
         int scenes = 0; // the real cities behind the clocks (2.31), and the credit their map data asks for
         try {
@@ -881,26 +866,6 @@ public class MainActivity extends Activity {
         f.setMinimumFractionDigits(dec);
         f.setMaximumFractionDigits(dec);
         return f.format(v);
-    }
-
-    // ---- location ----
-
-    @SuppressWarnings("deprecation")
-    private void fetchLocation() {
-        if (!Locator.allowed(this)) return;
-        LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 30) {
-            try {
-                String prov = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-                        ? LocationManager.NETWORK_PROVIDER : LocationManager.GPS_PROVIDER;
-                lm.getCurrentLocation(prov, null, getMainExecutor(), loc -> {
-                    if (loc != null) {
-                        Locator.save(this, loc);
-                        refreshNow(null);
-                    }
-                });
-            } catch (SecurityException | IllegalArgumentException ignored) { }
-        }
     }
 
     // ---- pin widget ----
