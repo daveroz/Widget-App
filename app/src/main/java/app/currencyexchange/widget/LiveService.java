@@ -27,6 +27,8 @@ import java.time.ZoneId;
  *  - for the Sound widget it pushes frames of its light show (about 20 a second while something plays,
  *    12 while it plays its patterns), and listens to the sound while something plays.
  * With the screen off it does nothing at all, so there is no battery cost; the alarm chains stay as a backup.
+ * Since 2.45, with the user's Usage access ({@link ScreenUse}), it also does nothing while another app covers the home
+ * screen: no frames, no listening, no minute repaints; the moment the home screen is back it repaints everything.
  */
 public class LiveService extends Service {
     private static final String CHANNEL = "widgets_live";
@@ -49,6 +51,8 @@ public class LiveService extends Service {
     private BroadcastReceiver screen;
     private Bitmap buf;
     private boolean on;
+    /** Whether the home screen is what's showing (2.45; always true without Usage access). */
+    private volatile boolean visible = true;
     private SoundWave wave;
     private long soundLast, soundPoll;
     private int[] soundIds = new int[0];
@@ -195,15 +199,48 @@ public class LiveService extends Service {
     private void start() {
         if (on) return;
         on = true;
+        visible = true;
         handler.post(minuteLoop);
         sbbHandler.post(frameLoop);
         soundHandler.post(soundLoop);
         skyHandler.post(skyLoop);
+        handler.postDelayed(watch, 1000L);
     }
+
+    /**
+     * About once a second (2.45): is the home screen showing? When another app covers it the frame loops stop by
+     * themselves (and the Sound widget stops listening); when it's back, everything is drawn again at once and the
+     * loops restart. Without Usage access this sees nothing and stops looking.
+     */
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            if (!on) return;
+            Context ctx = getApplicationContext();
+            if (!ScreenUse.granted(ctx)) {
+                visible = true;
+                handler.postDelayed(this, 30_000L); // look again now and then: access may be given later
+                return;
+            }
+            boolean v = ScreenUse.homeShowing(ctx);
+            if (v != visible) {
+                visible = v;
+                if (v) {
+                    lastWork = 0; // the minute's pictures may be stale: draw them now
+                    minuteWork(ctx, "shown");
+                    kick();
+                    WidgetProvider.ratesIfDue(ctx, null);
+                } else {
+                    soundHandler.post(LiveService.this::stopListening);
+                }
+            }
+            handler.postDelayed(this, 1000L);
+        }
+    };
 
     /** Restarts the frame loops, which stop by themselves while they have no widget to move. */
     private void kick() {
-        if (!on || handler == null) return;
+        if (!on || handler == null || !visible) return;
         sbbHandler.removeCallbacks(frameLoop);
         sbbHandler.post(frameLoop);
         soundHandler.removeCallbacks(soundLoop);
@@ -217,6 +254,7 @@ public class LiveService extends Service {
         on = false;
         if (handler != null) {
             handler.removeCallbacks(minuteLoop);
+            handler.removeCallbacks(watch);
             sbbHandler.removeCallbacks(frameLoop);
             soundHandler.removeCallbacks(soundLoop);
             soundHandler.post(this::stopListening);
@@ -239,7 +277,7 @@ public class LiveService extends Service {
     private final Runnable soundLoop = new Runnable() {
         @Override
         public void run() {
-            if (!on) return;
+            if (!on || !visible) return; // another app in front: nothing (the watch restarts this)
             Context ctx = getApplicationContext();
             long now = SystemClock.uptimeMillis();
             if (soundPoll == 0 || now - soundPoll >= 500) soundIds = SoundWidgetProvider.widgetIds(ctx);
@@ -289,7 +327,10 @@ public class LiveService extends Service {
     private final Runnable skyLoop = new Runnable() {
         @Override
         public void run() {
-            if (!on) return;
+            if (!on || !visible) { // another app in front: nothing (the watch restarts this)
+                skyNext = 0;
+                return;
+            }
             Context ctx = getApplicationContext();
             long now = SystemClock.uptimeMillis();
             if (skyPoll == 0 || now - skyPoll >= 2000) {
@@ -323,7 +364,7 @@ public class LiveService extends Service {
                 stopSelf();
                 return;
             }
-            minuteWork(ctx, "service");
+            if (visible) minuteWork(ctx, "service"); // hidden: the watch draws it all when the home screen is back
             long now = System.currentTimeMillis();
             long next = (now / 60_000L + 1) * 60_000L + 100L;
             handler.postDelayed(this, Math.max(1000L, next - now));
@@ -353,7 +394,7 @@ public class LiveService extends Service {
     private final Runnable frameLoop = new Runnable() {
         @Override
         public void run() {
-            if (!on) return;
+            if (!on || !visible) return; // another app in front: nothing (the watch restarts this)
             Context ctx = getApplicationContext();
             String mode = Store.sbbMode(ctx);
             int[] ids = SbbWidgetProvider.widgetIds(ctx);

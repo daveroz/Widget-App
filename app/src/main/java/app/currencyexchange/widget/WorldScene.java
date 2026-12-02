@@ -668,26 +668,44 @@ final class WorldScene {
     }
 
     /** The buildings' materials by day (2.37): their colour, its lightness ignored (each wall keeps its own). */
-    // 2.40: in the pastel references' colours: concrete a lilac grey, stone a peach cream, sandstone a pale butter, glass
-    // an aqua, brick a dusty rose, dark glass a periwinkle (2.39's: C6C9CE DEDCD7 D2CABA 8EA8C8 AE958A 6F86A6)
-    private static final int MAT_CONCRETE = 0xFFC3C2D1, MAT_STONE = 0xFFEFD9CC, MAT_SAND = 0xFFE2DBC1,
-            MAT_GLASS = 0xFF8AAEBD, MAT_BRICK = 0xFFC9A3A7, MAT_DARK_GLASS = 0xFF717EAB;
 
     /**
      * {@code col} taking the hue and colour of the material {@code mat} at its own lightness, {@code k} of the way,
      * then {@code jit} lighter or darker (a share).
      */
-    private static int material(int col, int mat, float k, float jit) {
-        float r = (col >> 16) & 255, g = (col >> 8) & 255, b = col & 255;
-        float y = 0.299f * r + 0.587f * g + 0.114f * b;
-        float mr = (mat >> 16) & 255, mg = (mat >> 8) & 255, mb = mat & 255;
-        float my = Math.max(1f, 0.299f * mr + 0.587f * mg + 0.114f * mb), sc = y / my;
-        r += (mr * sc - r) * k;
-        g += (mg * sc - g) * k;
-        b += (mb * sc - b) * k;
-        float f = 1f + jit;
-        return 0xFF000000 | (clamp255(r * f) << 16) | (clamp255(g * f) << 8) | clamp255(b * f);
+    /**
+     * The building colour families (2.45, from the user's references, measured in OKLCH): hue, chroma, lightness step,
+     * share (of 100): lavender, peach, aqua glass, mint, butter, rose, near white.
+     */
+    private static final float[][] FAMILIES = {
+            {290f, 0.050f, -0.01f, 25f}, {38f, 0.058f, 0.03f, 19f}, {222f, 0.046f, -0.02f, 18f}, {188f, 0.034f, 0.00f, 9f},
+            {95f, 0.046f, 0.02f, 11f}, {355f, 0.044f, 0.01f, 9f}, {0f, 0.000f, 0.05f, 9f}};
+
+    private static float[] family(int pick) {
+        float acc = 0;
+        for (float[] f : FAMILIES) {
+            acc += f[3];
+            if (pick < acc) return f;
+        }
+        return FAMILIES[0];
     }
+
+    /**
+     * A face's colour in its building's family (2.45): in OKLab, its own colour's chroma eased by day and the family's
+     * hue added, {@code k} strong (the same hue at every hour, weaker away from full day), its lightness a step and a
+     * jitter off; its light and shade kept (the lightness is its face's own).
+     */
+    private static int tinted(int col, float[] fam, float k, float dayF, float jit) {
+        float[] lab = Palette.lab(col);
+        double hr = Math.toRadians(fam[0]);
+        float keep = 1f - 0.4f * dayF;
+        float L = lab[0] * (1f + jit) + fam[2] * k * dayF;
+        float a = lab[1] * keep + (float) (fam[1] * Math.cos(hr)) * k;
+        float b = lab[2] * keep + (float) (fam[1] * Math.sin(hr)) * k;
+        if (fam[1] == 0f) { a = lab[1] * (1f - 0.55f * k * dayF); b = lab[2] * (1f - 0.55f * k * dayF); } // near white: paler
+        return Palette.rgb(Math.max(0f, Math.min(0.97f, L)), a, b);
+    }
+
 
     /**
      * A face of ironwork (2.32; the Eiffel Tower's lattice, which its model gives as a see-through texture): a faint fill
@@ -798,22 +816,19 @@ final class WorldScene {
                 int ti = wi[b]; wi[b] = wi[b - 1]; wi[b - 1] = ti;
             }
         }
-        // by day each building its own material (2.37): concrete, pale stone, sandstone, glass, brick or dark glass, as
-        // its footprint picks it (the same every day), and a little lighter or darker, so the city isn't one grey
+        // each building its own colour family (2.45, after the user's references: lavender, peach, aqua, mint, butter,
+        // rose or near white), as its footprint picks it, the same at every hour: strongest by day, subtler in the low
+        // sun, at dusk and at night, so the city's variety is the same all day; and a little lighter or darker
         float dayF = smoothF(6f, 16f, l.e) * (l.snow ? 0.5f : 1f);
-        int mat = 0;
-        float jit = 0;
-        if (dayF > 0.01f) {
-            int hsh = (int) (s[0] * 73856093) ^ (int) (s[1] * 19349663) ^ n * 83492791;
-            int pick = Math.floorMod(hsh, 100);
-            mat = pick < 34 ? MAT_CONCRETE : pick < 54 ? MAT_STONE : pick < 64 ? MAT_SAND : pick < 87 ? MAT_GLASS : pick < 94 ? MAT_BRICK : MAT_DARK_GLASS;
-            jit = (Math.floorMod(hsh >> 8, 1000) / 1000f * 2f - 1f) * 0.07f * dayF;
-        }
+        int hsh = (int) (s[0] * 73856093) ^ (int) (s[1] * 19349663) ^ n * 83492791;
+        float[] fam = family(Math.floorMod(hsh, 100));
+        float jit = (Math.floorMod(hsh >> 8, 1000) / 1000f * 2f - 1f) * (0.03f + 0.04f * dayF);
+        float famK = (0.35f + 0.65f * dayF) * (1f - 0.25f * l.night);
         for (int a = 0; a < cnt; a++) {
             int i = wi[a], j = (i + 1) % n;
             double lit = Math.cos(Math.toRadians(wf[a] - sun));
             int base = lit > 0.1 ? litC : lit < -0.1 ? shadeC : l.near;
-            if (dayF > 0.01f) base = material(base, mat, 0.32f * dayF, jit);
+            base = tinted(base, fam, famK, dayF, jit);
             int col = Scene.mix(base, farHaze, fog);
             float ax = (s[2 * i] - x0) * k, ay = s[2 * i + 1] * k, bx = (s[2 * j] - x0) * k, by = s[2 * j + 1] * k;
             float atx = ax, aty = top[i] * k, btx = bx, bty = top[j] * k;
@@ -829,6 +844,13 @@ final class WorldScene {
                 float footY = (ay + by) / 2, dyA = Math.max(footY / k - hzr, 0.25f);
                 float fadeY = (hzr - (Math.min(FADE_MAX, Math.max(10f, 0.6f * hm)) - hc) * dyA / hc) * k;
                 if (footY - fadeY > 1f) p.setShader(new LinearGradient(0, footY, 0, fadeY, screen(col, FLOOD, up), col, Shader.TileMode.CLAMP));
+            } else if (dayF > 0.05f && (ay + by) / 2 - (aty + bty) / 2 > 3f) {
+                // by day its colour melts up the wall (2.45, after the references): a little cooler and deeper at its
+                // foot, lighter towards its top in the sky's light
+                float footY = (ay + by) / 2, topY = (aty + bty) / 2;
+                int foot = Scene.mix(col, Scene.mix(shadeC, farHaze, fog), 0.16f * dayF);
+                int head = Scene.mix(col, Scene.mix(0xFFFFF6EE, farHaze, fog), 0.14f * dayF);
+                p.setShader(new LinearGradient(0, footY, 0, topY, foot, head, Shader.TileMode.CLAMP));
             }
             c.drawPath(path, p);
             p.setShader(null);
@@ -854,7 +876,7 @@ final class WorldScene {
             path.moveTo((s[0] - x0) * k, top[0] * k);
             for (int i = 1; i < n; i++) path.lineTo((s[2 * i] - x0) * k, top[i] * k);
             path.close();
-            p.setColor(Scene.mix(dayF > 0.01f ? material(roofC, mat, 0.3f * dayF, jit) : roofC, farHaze, fog));
+            p.setColor(Scene.mix(tinted(roofC, fam, famK * 0.6f, dayF, jit), farHaze, fog));
             c.drawPath(path, p);
             if (glow != null) glow.drawPath(path, clear);
             if (mask != null) mask.drawPath(path, clear);

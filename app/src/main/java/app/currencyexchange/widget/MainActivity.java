@@ -343,7 +343,8 @@ public class MainActivity extends Activity {
         col.addView(skies, matchWrap(0));
         hint(col, "Animated: the stars twinkle, the clouds drift, the trees sway with the wind and now and then a plane "
                 + "crosses far away, while the screen is on. It needs the same small notification as the Sound widget and "
-                + "uses a little more battery. Still: one picture a minute.");
+                + "uses a little more battery; with Screen use allowed (Access) it uses none while another app is in "
+                + "front. Still: one picture a minute.");
     }
 
     /** Rates: the currencies (tap one to change it), how many rows, what they convert to, the bank's fee. */
@@ -665,6 +666,18 @@ public class MainActivity extends Activity {
                         android.net.Uri.parse("package:" + getPackageName())));
             } catch (Exception e) {
                 startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            }
+        });
+        boolean use = ScreenUse.granted(this);
+        accessRow(false, Glyph.BATTERY, "Screen use", use ? "Animations stop while another app is in front"
+                : "So the animations use no battery while another app is in front", use, v -> {
+            try {
+                startActivity(new android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                        android.net.Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                try {
+                    startActivity(new android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                } catch (Exception ignored) { }
             }
         });
         boolean media = NowPlaying.hasAccess(this);

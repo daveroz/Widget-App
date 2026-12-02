@@ -53,6 +53,12 @@ TOP_MARGIN = 0.10
 FOOT_LOW = 0.88
 FN_WIDE = 0.5 / math.tan(math.radians(30))
 OCC_MIN_PX = 2
+# rule 21 (2.45): with rule 18 alone a landmark under about 230 m filled less of the cell the shorter it was (Mexico City's
+# Torre Latinoamericana 40%, Charlotte's and Melbourne's towers about 70%), so it read as far off; now every landmark fills
+# at least this share of the cell's height, a shorter one coming nearer (never nearer than D_FILL_MIN; the lowest camera,
+# rule 9, and a wide landmark's width still keep it back); a taller one keeps rule 18
+FILL_MIN = 0.62
+D_FILL_MIN = 200.0
 LM_COVER = 0.35  # rule 12 (2.40): at most this much of the hero hidden by what stands in front of it
 EXCESS = 0.30  # rule 17 (2.40): a block nearer than the hero filling more than this much of a square cell goes (New York's 195 m tower in front of the Empire State fills 34%)
 
@@ -409,6 +415,7 @@ def bake(key, cfg):
     f, inv = to_local(lon0, lat0)
     # the composition: the main landmark's foot at 88% down, its top near 20%, inside 55% of a square cell's width
     hF, wF = cfg.get('height', 60.0), cfg.get('width', 60.0)
+    hV = hF
     hill = cfg.get('hill')  # rule 20: the landmark on its hill (seen from the city below, its own camera)
     if main and hill:
         LM_OVR[main] = {'scale': hill.get('scale', 1.0)}
@@ -417,8 +424,17 @@ def bake(key, cfg):
         allv = np.vstack([x[0] for x in m])
         hF = float(allv[:, 1].max())
         wF = float(max(np.ptp(allv[:, 0]), np.ptp(allv[:, 2])))
+        hV = hF  # its body's height: where it narrows to a quarter of its width or less (an antenna, a spire), rule 21
+        for h_ in np.arange(0.0, hF, 2.0):
+            up_ = allv[allv[:, 1] >= h_]
+            if len(up_) >= 3 and max(np.ptp(up_[:, 0]), np.ptp(up_[:, 2])) < 0.25 * wF:
+                hV = max(float(h_), 0.5 * hF)
+                break
     def compose(wv):  # rule 18 for a landmark wv metres wide as seen
         d = D_BASE * (max(hF, 30.0) / 60.0) ** D_EXP  # rule 18
+        if main:  # rule 21 (2.45): every landmark fills at least FILL_MIN of the cell's height (a shorter one comes nearer),
+            # by its body's height (a thin antenna or spire on top doesn't count; the top margin still keeps all of it in)
+            d = min(d, max(hV * FN0 / FILL_MIN, D_FILL_MIN))
         d = max(d, wv * FN0 / 0.62, cfg.get('min_dist', 0))  # a wide one fits across a square cell
         d *= cfg.get('zoom', 1.0)
         foot, fn = cfg.get('foot', FOOT), FN0
