@@ -50,6 +50,15 @@ final class WorldScene {
         if (assets == null && ctx != null) assets = ctx.getApplicationContext().getAssets();
     }
 
+    /** One of the app's assets, or null if they can't be read (2.56: the helicopter's model). */
+    static InputStream open(String name) {
+        try {
+            return assets != null ? assets.open(name) : null;
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
     private static java.util.Set<String> files;
 
     /** Whether the place {@code city} in country {@code cc} has its own scene (2.41: the clock city picker lists only these). */
