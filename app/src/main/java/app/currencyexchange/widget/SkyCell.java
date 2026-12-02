@@ -102,18 +102,14 @@ final class SkyCell {
         sky.clouds = Grade.apply(sky.clouds, lift);
         sky.over = Grade.apply(sky.over, lift);
         built.still = Grade.apply(built.still, lift);
-        // the daylight look (2.53, after the user's second Lightroom edit): the sky bluer, the horizon towards lime, the
-        // city's pinks and peaches warmer, its lavender towards violet, the darkest tones deeper; by full day only
+        // the daylight look (2.53, after the user's second Lightroom edit: the horizon towards lime, the city's pinks and
+        // peaches warmer, its lavender towards violet) with the sunset's punch (after the user: the evenings' rich
+        // colour and contrast across the board); by full day only
         float look = Grade.daylightShare(el);
         sky.back = Grade.daylight(sky.back, look, true);
         sky.clouds = Grade.daylight(sky.clouds, look, true);
         sky.over = Grade.daylight(sky.over, look, true);
         built.still = Grade.daylight(built.still, look, false);
-        // and the evening's calm (2.53): the low sun, dusk and night in the same register as the day
-        sky.back = Grade.evening(sky.back, el);
-        sky.clouds = Grade.evening(sky.clouds, el);
-        sky.over = Grade.evening(sky.over, el);
-        built.still = Grade.evening(built.still, el);
         // the clouds cross their strip (twice the cell) in about eight minutes in a breeze, faster in a wind
         drift = 2f * w / 480f * (0.6f + Math.min(40, wind < 0 ? 8 : wind) / 25f);
         out = Bitmap.createBitmap(Math.max(2, w), Math.max(2, h), Bitmap.Config.ARGB_8888);
