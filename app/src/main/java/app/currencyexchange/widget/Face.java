@@ -5,96 +5,93 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
-import android.view.animation.OvershootInterpolator;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
 /**
- * A pair of robot eyes (2.47, after the user's pick of playfultechnology/esp32-eyes, the Cozmo-style eyes: drawn here
- * from scratch, not its code, which is GPL) at the top of the app's pages and the converter, in the widget's mood-icon
- * white. Each eye is a rounded block cut by its lids: a straight lid from above, slanted for anger, sadness or worry;
- * one from below; or an arch from below, the happy crescent. An expression is a set of those for each eye, and the eyes
- * glide from one to the next. They blink now and then and glance about, think looking up, spin when dizzy, nod off when
- * left alone and wake up surprised. {@link #flash} shows an expression for a while, then the resting one again.
+ * A pair of robot eyes at the top of the app's pages and the converter, in the widget's mood-icon white. Since 2.48 they
+ * are the user's reference sheets of a desk robot's eyes, as they are: each expression's two eyes traced from the
+ * sheets as outlines (assets/eyes.bin, made by tools/eyes), their sizes, slants, corners, domes and bowls and where they
+ * sit, and the eyes morph from one to the next point by point. They blink as the robot does, both squeezing into one
+ * long line and opening again, glance about, think looking up, roll when dizzy, nod off when left alone and wake up
+ * surprised. {@link #flash} shows an expression for a while, then the resting one again.
  */
 final class Face extends View {
     /** How long left alone before it nods off. */
     private static final long IDLE_MS = 45_000L;
+    /** Where the eyes' middle sits on the robot's head (in its widths, up from its screen's bottom), and how big on ours. */
+    private static final float MID_Y = -0.585f, SCALE = 1.55f;
 
-    // an eye's shape: width and height (shares of the base eye), its corners' roundness at the top and the bottom
-    // (shares of its width), how far the upper lid comes down at its inner and outer edge and the lower lid up (shares of
-    // its height), how high an arch from below cuts into it (the happy crescent), and how far it sits lower
-    private static final int W = 0, H = 1, RT = 2, RB = 3, LI = 4, LO = 5, BI = 6, BO = 7, ARCH = 8, DY = 9, N = 10;
+    /** The expressions' eyes (left, right), each n points round its outline (x, y), in the robot's head widths. */
+    private static Map<String, float[][]> looks;
+    private static int n;
 
-    /** The expressions: one eye (the other its mirror image) or the left and the right; inner is towards the nose. */
-    private static final Map<String, float[][]> LOOKS = new HashMap<>();
-
-    private static void look(String name, float[] left, float[] right) {
-        LOOKS.put(name, new float[][]{left, right == null ? left : right});
-    }
-
-    static {
-        look("normal", new float[]{1f, 1f, .3f, .3f, 0, 0, 0, 0, 0, 0}, null);
-        look("happy", new float[]{1.08f, .95f, .42f, .3f, 0, 0, 0, 0, .55f, -.05f}, null);
-        look("glee", new float[]{1.12f, 1.05f, .46f, .3f, 0, 0, 0, 0, .42f, -.08f}, null);
-        look("excited", new float[]{1.05f, 1.24f, .46f, .2f, 0, 0, 0, 0, .22f, -.08f}, null);
-        look("sad", new float[]{1f, .8f, .3f, .42f, .04f, .5f, 0, 0, 0, .14f}, null);
-        look("worried", new float[]{.95f, .9f, .3f, .36f, 0, .38f, 0, 0, 0, .06f}, null);
-        look("angry", new float[]{1f, .85f, .3f, .36f, .55f, .04f, 0, 0, 0, .1f}, null);
-        look("furious", new float[]{1.05f, .7f, .2f, .3f, .85f, .1f, 0, 0, 0, .14f}, null);
-        look("frustrated", new float[]{1f, .8f, .25f, .25f, .5f, .15f, .2f, .2f, 0, .08f}, null);
-        look("surprised", new float[]{.92f, 1.28f, .5f, .5f, 0, 0, 0, 0, 0, -.06f}, null);
-        look("awe", new float[]{1.05f, 1.22f, .5f, .12f, 0, 0, 0, 0, 0, -.08f}, null);
-        look("scared", new float[]{.85f, 1.08f, .4f, .4f, 0, .25f, 0, 0, 0, 0}, null);
-        look("focused", new float[]{1f, .62f, .2f, .2f, .18f, .1f, .15f, .15f, 0, 0}, null);
-        look("squint", new float[]{1.02f, .55f, .2f, .2f, .25f, .25f, .25f, .25f, 0, 0}, null);
-        look("suspicious", new float[]{1.05f, .36f, .15f, .15f, .3f, .3f, .3f, .3f, 0, .05f}, null);
-        look("unimpressed", new float[]{1f, .95f, .1f, .45f, .48f, .48f, 0, 0, 0, .08f}, null);
-        look("sleepy", new float[]{1.05f, .7f, .1f, .45f, .58f, .7f, 0, 0, 0, .14f}, null);
-        look("asleep", new float[]{1.1f, .08f, .5f, .5f, 0, 0, 0, 0, 0, .3f}, null);
-        look("skeptic", new float[]{1f, .95f, .3f, .3f, .1f, .2f, 0, 0, 0, 0},
-                new float[]{1f, .55f, .2f, .2f, .45f, .3f, .1f, .1f, 0, .12f});
-        look("annoyed", new float[]{1f, .9f, .25f, .3f, .1f, .4f, 0, 0, 0, .04f},
-                new float[]{1f, .6f, .2f, .2f, .55f, .2f, 0, 0, 0, .14f});
-        look("wink", new float[]{1.1f, .5f, .5f, .5f, 0, 0, 0, 0, .75f, .05f},
-                new float[]{1.04f, 1f, .32f, .3f, 0, 0, 0, 0, 0, -.02f});
-        look("dizzy", new float[]{.9f, 1.05f, .45f, .45f, 0, .2f, 0, 0, 0, 0}, null);
-    }
-
-    /** The app's names for what's happening (from the emoji faces before), as the eyes show them. */
-    private static String eyesFor(String name) {
-        switch (name) {
-            case "laugh": return "normal";
-            case "thinking": return "focused";
-            case "approve": case "grateful": return "happy";
-            case "poker": case "bored": return "unimpressed";
-            case "confused": return "skeptic";
-            case "rich": return "awe";
-            case "playful": case "kiss": return "wink";
-            case "love": return "glee";
-            case "cool": return "suspicious";
-            default: return LOOKS.containsKey(name) ? name : "normal";
+    private static synchronized Map<String, float[][]> looks(Context ctx) {
+        if (looks != null) return looks;
+        Map<String, float[][]> m = new HashMap<>();
+        try (InputStream in = ctx.getAssets().open("eyes.bin")) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            for (int k; (k = in.read(buf)) > 0; ) bo.write(buf, 0, k);
+            ByteBuffer b = ByteBuffer.wrap(bo.toByteArray()).order(ByteOrder.LITTLE_ENDIAN);
+            b.position(4);
+            int count = b.get() & 255;
+            n = b.get() & 255;
+            for (int e = 0; e < count; e++) {
+                byte[] nb = new byte[b.get() & 255];
+                b.get(nb);
+                float[][] eyes = new float[2][2 * n];
+                for (int side = 0; side < 2; side++)
+                    for (int k = 0; k < 2 * n; k++) eyes[side][k] = b.getShort() / 10000f;
+                m.put(new String(nb, StandardCharsets.UTF_8), eyes);
+            }
+        } catch (Exception ignored) {
         }
+        looks = m;
+        return m;
+    }
+
+    /** The app's names for what's happening (from the faces before), as the robot's expressions. */
+    private String eyesFor(String name) {
+        String e;
+        switch (name) {
+            case "laugh": case "normal": e = "neutral"; break;
+            case "thinking": e = "focused"; break;
+            case "approve": case "grateful": e = "happy"; break;
+            case "excited": case "love": e = "glee"; break;
+            case "poker": e = "unimpressed"; break;
+            case "bored": e = "frustrated"; break;
+            case "confused": e = "skeptical"; break;
+            case "rich": e = "awe"; break;
+            case "sad": e = "saddown"; break;
+            case "dizzy": e = "scared"; break;
+            case "playful": case "kiss": e = "wink"; break;
+            case "cool": e = "suspicious"; break;
+            default: e = name;
+        }
+        return looks(getContext()).containsKey(e) ? e : "neutral";
     }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path eye = new Path(), cut = new Path();
-    private final RectF box = new RectF();
-    private final float[] radii = new float[8];
+    private final Path path = new Path();
     private final Random rnd = new Random();
     private final Handler ui = new Handler(Looper.getMainLooper());
 
-    private final float[][] from = new float[2][N], to = new float[2][N], cur = new float[2][N];
-    private float t = 1f, blink, lookX, lookY;
-    private String curName = "", restName = "normal";
+    private final float[][] from, to, cur;
+    private float blink, lookX, lookY;
+    private String curName = "", restName = "neutral";
     private boolean flashing;
     private ValueAnimator morph, blinker, glancer, spinner;
 
@@ -116,7 +113,7 @@ final class Face extends View {
     };
     private final Runnable glanceLater = new Runnable() {
         @Override public void run() {
-            if (!flashing && "normal".equals(curName)) {
+            if (!flashing && "neutral".equals(curName)) {
                 // mostly back to the middle, now and then a look aside
                 boolean aside = rnd.nextFloat() < 0.55f;
                 glance(aside ? rnd.nextFloat() * 1.6f - 0.8f : 0f, aside ? rnd.nextFloat() * 0.8f - 0.4f : 0f);
@@ -129,10 +126,14 @@ final class Face extends View {
         super(ctx);
         paint.setColor(0xFFF5F4FA);
         paint.setStyle(Paint.Style.FILL);
+        looks(ctx);
+        from = new float[2][2 * n];
+        to = new float[2][2 * n];
+        cur = new float[2][2 * n];
         snap(restName);
         setOnClickListener(v -> {
             // a tap: a little play
-            String[] fun = {"glee", "wink", "happy", "awe", "excited"};
+            String[] fun = {"glee", "wink", "happy", "awe", "surprised"};
             flash(fun[rnd.nextInt(fun.length)], 1600);
         });
         setContentDescription("Face");
@@ -171,40 +172,40 @@ final class Face extends View {
         return "sleepy".equals(curName) || "asleep".equals(curName);
     }
 
-    /** Glides to the expression {@code name} (the app's names, or the eyes' own). */
+    /** Morphs to the expression {@code name} (the app's names, or the robot's own). */
     void show(String name) {
-        String n = eyesFor(name);
+        String e = eyesFor(name);
         stopSpin();
-        if ("dizzy".equals(n)) spin();
+        if ("dizzy".equals(name)) spin();
         // thinking looks up and aside; anything else back to the middle
         if ("thinking".equals(name)) glance(0.7f, -0.7f);
-        else if (!"normal".equals(n) && !"dizzy".equals(n)) glance(0f, 0f);
-        if (n.equals(curName)) return;
-        curName = n;
-        float[][] target = LOOKS.get(n);
-        for (int e = 0; e < 2; e++) {
-            System.arraycopy(cur[e], 0, from[e], 0, N);
-            System.arraycopy(target[e], 0, to[e], 0, N);
+        else if (!"neutral".equals(e) && !"dizzy".equals(name)) glance(0f, 0f);
+        if (e.equals(curName) || n == 0) return;
+        curName = e;
+        float[][] target = looks(getContext()).get(e);
+        for (int s = 0; s < 2; s++) {
+            System.arraycopy(cur[s], 0, from[s], 0, 2 * n);
+            System.arraycopy(target[s], 0, to[s], 0, 2 * n);
         }
         if (morph != null) morph.cancel();
         morph = ValueAnimator.ofFloat(0f, 1f);
-        morph.setDuration(260);
-        morph.setInterpolator(new OvershootInterpolator(1.1f));
+        morph.setDuration(220);
+        morph.setInterpolator(new DecelerateInterpolator(1.4f));
         morph.addUpdateListener(a -> {
-            t = (float) a.getAnimatedValue();
-            for (int e = 0; e < 2; e++) for (int i = 0; i < N; i++) cur[e][i] = from[e][i] + (to[e][i] - from[e][i]) * t;
+            float t = (float) a.getAnimatedValue();
+            for (int s = 0; s < 2; s++) for (int i = 0; i < 2 * n; i++) cur[s][i] = from[s][i] + (to[s][i] - from[s][i]) * t;
             invalidate();
         });
         morph.start();
     }
 
-    /** Straight to an expression, with no glide (for pictures of it). */
+    /** Straight to an expression, with no morph (for pictures of it). */
     void snap(String name) {
         curName = eyesFor(name);
-        float[][] target = LOOKS.get(curName);
-        for (int e = 0; e < 2; e++) {
-            System.arraycopy(target[e], 0, cur[e], 0, N);
-            System.arraycopy(target[e], 0, to[e], 0, N);
+        float[][] target = looks(getContext()).get(curName);
+        if (target != null) for (int s = 0; s < 2; s++) {
+            System.arraycopy(target[s], 0, cur[s], 0, 2 * n);
+            System.arraycopy(target[s], 0, to[s], 0, 2 * n);
         }
         blink = 0f;
         lookX = "thinking".equals(name) ? 0.7f : 0f;
@@ -215,20 +216,30 @@ final class Face extends View {
     private void fallAsleep() {
         ui.removeCallbacks(blinkLater);
         ui.removeCallbacks(glanceLater);
-        glance(0f, 0.3f);
+        glance(0f, 0f);
         show("asleep");
     }
 
     private void blinkOnce(boolean twice) {
-        if (asleep() || cur[0][H] < 0.5f) return;
+        if (asleep() || n == 0 || height(cur[0]) < 0.06f) return;
         if (blinker != null) blinker.cancel();
         blinker = twice ? ValueAnimator.ofFloat(0f, 1f, 0f, 1f, 0f) : ValueAnimator.ofFloat(0f, 1f, 0f);
-        blinker.setDuration(twice ? 340 : 170);
+        blinker.setDuration(twice ? 360 : 180);
         blinker.addUpdateListener(a -> {
             blink = (float) a.getAnimatedValue();
             invalidate();
         });
         blinker.start();
+    }
+
+    /** An eye's height, in the robot's head widths. */
+    private static float height(float[] e) {
+        float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+        for (int i = 1; i < e.length; i += 2) {
+            lo = Math.min(lo, e[i]);
+            hi = Math.max(hi, e[i]);
+        }
+        return hi - lo;
     }
 
     private void glance(float x, float y) {
@@ -291,55 +302,43 @@ final class Face extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), s = Math.min(w, h);
-        float cx = w / 2f + lookX * 0.1f * s, cy = h / 2f + lookY * 0.08f * s;
-        float ew = 0.31f * s, eh = 0.41f * s, gap = 0.215f * s;
-        // looking aside, the far eye a touch smaller, as on a turned head
-        drawEye(c, cur[0], cx - gap, cy, ew * (1f - 0.08f * Math.max(0f, lookX)), eh, true);
-        drawEye(c, cur[1], cx + gap, cy, ew * (1f - 0.08f * Math.max(0f, -lookX)), eh, false);
-    }
-
-    /** One eye: its rounded block, less its lids; {@code left} the eye on the left (its inner edge on its right). */
-    private void drawEye(Canvas c, float[] p, float ex, float ey, float ew, float eh, boolean left) {
-        float w = ew * p[W], h = Math.max(0.6f, eh * p[H] * (1f - 0.92f * blink));
-        float top = ey - h / 2f + eh * p[DY] + (eh * p[H] - h) * 0.25f, bot = top + h;
-        float l = ex - w / 2f, r = ex + w / 2f;
-        float rt = Math.min(p[RT] * w, h / 2f), rb = Math.min(p[RB] * w, h / 2f);
-        radii[0] = radii[1] = radii[2] = radii[3] = rt;
-        radii[4] = radii[5] = radii[6] = radii[7] = rb;
-        eye.reset();
-        box.set(l, top, r, bot);
-        eye.addRoundRect(box, radii, Path.Direction.CW);
-        float in = left ? r : l, out = left ? l : r, pad = w;
-        if (p[LI] > 0.001f || p[LO] > 0.001f) { // the upper lid: everything above the line from its inner to its outer edge
-            float yi = top + p[LI] * h, yo = top + p[LO] * h;
-            lid(in, yi, out, yo, top - h, pad);
-            eye.op(cut, Path.Op.DIFFERENCE);
+        if (n == 0) return;
+        float w = getWidth(), h = getHeight(), s = Math.min(w, h) * SCALE;
+        // the look: the eyes shift a little (in head widths)
+        float ox = w / 2f + lookX * 0.045f * s, oy = h / 2f + lookY * 0.035f * s;
+        float[][] blinkTo = blink > 0f ? looks.get("blinklow") : null;
+        // both eyes one shape, painted once: where they meet (the blink's one line) there's no seam
+        path.reset();
+        for (int side = 0; side < 2; side++) {
+            float[] e = cur[side];
+            // a blink: both eyes squeeze into the robot's one long line, at their own height
+            float cy = 0f, by = 0f;
+            if (blinkTo != null) {
+                for (int i = 1; i < 2 * n; i += 2) {
+                    cy += e[i];
+                    by += blinkTo[side][i];
+                }
+                cy /= n;
+                by /= n;
+            }
+            for (int i = 0; i <= n; i++) {
+                int k = (i % n) * 2, k2 = ((i + 1) % n) * 2;
+                float x1 = e[k], y1 = e[k + 1], x2 = e[k2], y2 = e[k2 + 1];
+                if (blinkTo != null) {
+                    float[] b = blinkTo[side];
+                    x1 += (b[k] - x1) * blink;
+                    y1 += (b[k + 1] - by + cy - y1) * blink;
+                    x2 += (b[k2] - x2) * blink;
+                    y2 += (b[k2 + 1] - by + cy - y2) * blink;
+                }
+                // a smooth outline: through the middles of its sides, its points the curves' handles
+                float px1 = ox + x1 * s, py1 = oy + (y1 - MID_Y) * s;
+                float mx = ox + (x1 + x2) / 2f * s, my = oy + ((y1 + y2) / 2f - MID_Y) * s;
+                if (i == 0) path.moveTo(mx, my);
+                else path.quadTo(px1, py1, mx, my);
+            }
+            path.close();
         }
-        if (p[BI] > 0.001f || p[BO] > 0.001f) { // the lower lid
-            float yi = bot - p[BI] * h, yo = bot - p[BO] * h;
-            lid(in, yi, out, yo, bot + h, pad);
-            eye.op(cut, Path.Op.DIFFERENCE);
-        }
-        if (p[ARCH] > 0.001f) { // an arch from below: the happy crescent
-            float a = p[ARCH] * h;
-            cut.reset();
-            box.set(ex - 0.8f * w, bot - a, ex + 0.8f * w, bot + a + 0.4f * h);
-            cut.addOval(box, Path.Direction.CW);
-            eye.op(cut, Path.Op.DIFFERENCE);
-        }
-        c.drawPath(eye, paint);
-    }
-
-    /** The lid as a shape: the side of the line through (x1, y1) and (x2, y2) towards {@code far}. */
-    private void lid(float x1, float y1, float x2, float y2, float far, float pad) {
-        float slope = (y2 - y1) / (x2 - x1);
-        float xa = Math.min(x1, x2) - pad, xb = Math.max(x1, x2) + pad;
-        cut.reset();
-        cut.moveTo(xa, y1 + slope * (xa - x1));
-        cut.lineTo(xb, y1 + slope * (xb - x1));
-        cut.lineTo(xb, far);
-        cut.lineTo(xa, far);
-        cut.close();
+        c.drawPath(path, paint);
     }
 }
