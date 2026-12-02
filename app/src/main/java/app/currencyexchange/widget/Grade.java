@@ -164,6 +164,52 @@ final class Grade {
         return L + TONE_D[TONE_D.length - 1];
     }
 
+    // ------------------------------------------------------------------ the evening's calm (2.53)
+
+    /**
+     * The evening's calm on {@code b} (2.53, after the user: the low sun, dusk, the blue hour and night were punchier,
+     * darker and more contrasty than the day, two styles; now one): by the day's pastel, measured on the same clocks
+     * through the day, the colour eased (by 32% with the sun low and at dusk, 22% in the blue hour, 14% at night; the
+     * evening's city had been up to 2.5 times as saturated as the day's) and the dark tones lifted (0.07 round 0.3 at
+     * dusk, 0.04 at night; the city was nearly a silhouette against the sunset), the lights (lit windows, the sun, the
+     * moon) left as they are; none of it by full day ({@link #daylightShare}), so the two meet without a step.
+     */
+    static Bitmap evening(Bitmap b, float sunDegrees) {
+        float k = 1f - daylightShare(sunDegrees);
+        if (b == null || k <= 0.001f) return b;
+        if (!b.isMutable()) b = b.copy(Bitmap.Config.ARGB_8888, true);
+        float f, lift; // the colour kept and the dark tones' lift, by the sun's height
+        float e = sunDegrees;
+        if (e >= -2f) { f = 0.68f; lift = 0.07f; }
+        else if (e >= -8f) { float t = (e + 8f) / 6f; f = 0.78f - 0.10f * t; lift = 0.05f + 0.02f * t; }
+        else if (e >= -14f) { float t = (e + 14f) / 6f; f = 0.86f - 0.08f * t; lift = 0.04f + 0.01f * t; }
+        else { f = 0.86f; lift = 0.04f; }
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int[] keys = new int[1 << 15], vals = new int[1 << 15];
+        java.util.Arrays.fill(keys, -1);
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i], a = c >>> 24;
+            if (a == 0) continue;
+            int rgb = c & 0xFFFFFF, slot = (rgb * 0x9E3779B1 >>> 17) & ((1 << 15) - 1), out;
+            if (keys[slot] == rgb) out = vals[slot];
+            else {
+                float[] lab = Palette.lab(0xFF000000 | rgb);
+                float L = lab[0], bright = smooth(0.6f, 0.8f, L); // the lights kept
+                float cm = 1f - (1f - f) * k * (1f - bright);
+                float x = (L - 0.3f) / 0.32f;
+                float L2 = L + lift * k * Math.max(0f, 1f - x * x) * smooth(0.04f, 0.14f, L);
+                out = Palette.rgb(L2, lab[1] * cm, lab[2] * cm) & 0xFFFFFF;
+                keys[slot] = rgb;
+                vals[slot] = out;
+            }
+            px[i] = (a << 24) | out;
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+        return b;
+    }
+
     private static float bell(float h, float c, float half) {
         float d = Math.abs(((h - c + 540f) % 360f) - 180f), t = Math.max(0f, 1f - d / half);
         return t * t * (3 - 2 * t);

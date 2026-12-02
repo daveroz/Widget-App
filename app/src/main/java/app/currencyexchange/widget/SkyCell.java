@@ -109,6 +109,11 @@ final class SkyCell {
         sky.clouds = Grade.daylight(sky.clouds, look, true);
         sky.over = Grade.daylight(sky.over, look, true);
         built.still = Grade.daylight(built.still, look, false);
+        // and the evening's calm (2.53): the low sun, dusk and night in the same register as the day
+        sky.back = Grade.evening(sky.back, el);
+        sky.clouds = Grade.evening(sky.clouds, el);
+        sky.over = Grade.evening(sky.over, el);
+        built.still = Grade.evening(built.still, el);
         // the clouds cross their strip (twice the cell) in about eight minutes in a breeze, faster in a wind
         drift = 2f * w / 480f * (0.6f + Math.min(40, wind < 0 ? 8 : wind) / 25f);
         out = Bitmap.createBitmap(Math.max(2, w), Math.max(2, h), Bitmap.Config.ARGB_8888);
