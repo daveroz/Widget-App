@@ -144,8 +144,10 @@ final class CurrencyView {
     }
 
     /**
-     * The mood as a picture: laughing and crowned with two sparkles (up, or the same), or sad in a chipped ring (down),
-     * the supplied drawing (res/drawable/mood_up and mood_down, art/mood) as it is, with no glow.
+     * The mood as a picture (2.49, after the user): the app's robot eyes in a ring, in glee when the rate fell or held
+     * and sad, looking down, when it rose; the ring as big as the row's flags (28 dp across, in its 38 dp place), its
+     * line the crowned face's before (1.7 dp), the eyes against it as the app's face has them (Face.HEAD_TO_CIRCLE,
+     * LIFT), with no glow.
      */
     static Bitmap mood(Context ctx, boolean up) {
         String key = "mood|" + up;
@@ -153,14 +155,23 @@ final class CurrencyView {
         if (hit != null) return hit;
         int s = 120;
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        android.graphics.drawable.Drawable d = ctx.getDrawable(up ? R.drawable.mood_up : R.drawable.mood_down);
-        if (d != null) {
-            d.setBounds(0, 0, s, s);
-            d.draw(new Canvas(out));
-        }
+        Canvas c = new Canvas(out);
+        float line = MOOD_LINE_DP / MOOD_DP * s, outer = FLAG_DP / MOOD_DP * s;
+        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setStrokeWidth(line);
+        ring.setColor(0xFFF5F4FA);
+        c.drawCircle(s / 2f, s / 2f, (outer - line) / 2f, ring);
+        Paint eyes = new Paint(Paint.ANTI_ALIAS_FLAG);
+        eyes.setColor(0xFFF5F4FA);
+        // the eyes against the circle as the app's face has them
+        Face.drawEyes(ctx, c, up ? "glee" : "saddown", s / 2f, s / 2f, Face.HEAD_TO_CIRCLE * outer, Face.LIFT, eyes);
         PICS.put(key, out);
         return out;
     }
+
+    /** The mood's place, a flag's size and the ring's line (dp), as the layouts have them. */
+    static final float MOOD_DP = 38f, FLAG_DP = 28f, MOOD_LINE_DP = 1.69f;
 
     // ------------------------------------------------------------------ bitmaps
 

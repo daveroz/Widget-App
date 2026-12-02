@@ -1077,10 +1077,8 @@ public class MainActivity extends Activity {
         badge.setBackground(Theme.disc(this));
         Face face = new Face(this);
         faces.add(face);
-        int inset = dp(5);
-        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        fl.setMargins(inset, inset, inset, inset);
-        badge.addView(face, fl);
+        // the eyes' view the whole circle (2.49: their size is set against it, Face.HEAD_TO_CIRCLE)
+        badge.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         badge.setForeground(Theme.ring(this));
         row.addView(badge, new LinearLayout.LayoutParams(dp(50), dp(50)));
         LinearLayout words = vbox();
