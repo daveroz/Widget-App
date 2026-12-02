@@ -145,8 +145,9 @@ final class CurrencyView {
 
     /**
      * The mood as a picture (2.49, after the user): the app's robot eyes in a ring, in glee when the rate fell or held
-     * and sad, looking down, when it rose; the ring the crowned face's before (a circle 55% of the icon across, its line
-     * 4.4%), the eyes inside it where the robot's sit (three quarters as far up or down), with no glow.
+     * and sad, looking down, when it rose; the ring as big as the row's flags (28 dp across, in its 38 dp place), its
+     * line the crowned face's before (1.7 dp), the eyes inside it where the robot's sit (three quarters as far up or
+     * down), with no glow.
      */
     static Bitmap mood(Context ctx, boolean up) {
         String key = "mood|" + up;
@@ -155,20 +156,23 @@ final class CurrencyView {
         int s = 120;
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
+        float line = MOOD_LINE_DP / MOOD_DP * s, outer = FLAG_DP / MOOD_DP * s;
         Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(20f / 450f * s);
+        ring.setStrokeWidth(line);
         ring.setColor(0xFFF5F4FA);
-        c.drawCircle(s / 2f, s / 2f, 124f / 450f * s, ring);
+        c.drawCircle(s / 2f, s / 2f, (outer - line) / 2f, ring);
         Paint eyes = new Paint(Paint.ANTI_ALIAS_FLAG);
         eyes.setColor(0xFFF5F4FA);
-        Face.drawEyes(ctx, c, up ? "glee" : "saddown", s / 2f, s / 2f, MOOD_HEAD * s, 0.75f, eyes);
+        // the robot's head across: its open eyes about 77% of the ring's inside across
+        float inside = outer - 2 * line;
+        Face.drawEyes(ctx, c, up ? "glee" : "saddown", s / 2f, s / 2f, 2.07f * inside, 0.75f, eyes);
         PICS.put(key, out);
         return out;
     }
 
-    /** The robot's head across, as a share of the mood icon: its open eyes about 77% of the ring's inside across. */
-    static final float MOOD_HEAD = 1.05f;
+    /** The mood's place, a flag's size and the ring's line (dp), as the layouts have them. */
+    static final float MOOD_DP = 38f, FLAG_DP = 28f, MOOD_LINE_DP = 1.69f;
 
     // ------------------------------------------------------------------ bitmaps
 
