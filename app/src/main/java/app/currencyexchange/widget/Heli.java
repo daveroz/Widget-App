@@ -19,8 +19,8 @@ import java.util.Random;
  *
  * It flies as a helicopter does, never bobbing: steady in height (climbing or descending slowly, if at all), its nose
  * down as it flies on, banking into its turns, lifting its nose to slow down and dipping it to speed up. Each city has
- * its own pass every couple of minutes: straight across, a long banked curve, or a stop to hover, turn on the spot and
- * fly back the way it came.
+ * its own pass, as often as the plane in the distance (every 46 to 80 s, since 2.58): straight across, a long banked
+ * curve, or a stop to hover, turn on the spot and fly back the way it came. A pass starts and ends out of sight.
  */
 final class Heli {
     private Heli() {}
@@ -119,13 +119,33 @@ final class Heli {
         int kind; // 0 straight across, 1 a banked curve, 2 a stop to hover and turn back
         float dir, yaw0, turn, v0, climb, T, D, Y, X0, Z0, tRef, xRef;
         float tDecel, tHover, tTurn, tAccel;
+        // 2.58: when it has left the screen (its pass ends only then), and how often it comes (as often as the plane)
+        float end, period, phase;
+        boolean fade; // still in sight at the longest a pass may last: it fades out instead (no city is like that)
+    }
+
+    private static final java.util.HashMap<String, Flight> FLIGHTS = new java.util.HashMap<>();
+    private static final float LONGEST = 40f;
+
+    /** The city's pass, worked out once for each size of cell. */
+    static Flight flight(long seed, float w, float h, float px) {
+        String key = seed + "|" + w + "|" + h + "|" + px;
+        synchronized (FLIGHTS) {
+            Flight fl = FLIGHTS.get(key);
+            if (fl == null) {
+                if (FLIGHTS.size() > 64) FLIGHTS.clear();
+                fl = plan(seed, w, h, px);
+                FLIGHTS.put(key, fl);
+            }
+            return fl;
+        }
     }
 
     private static final float G = 9.81f, DT = 0.05f;
     private static final float TD = 7f, TA = 7f, HOLD = 1.6f, TURN = 4.6f; // slowing, holding, turning, speeding up (s)
 
     /** The pass a city's helicopter flies (the same every time for the same city and cell). */
-    static Flight flight(long seed, float w, float h, float px) {
+    private static Flight plan(long seed, float w, float h, float px) {
         Random r = new Random(seed ^ 0x4E11CL);
         Flight fl = new Flight();
         boolean right = r.nextBoolean();
@@ -164,12 +184,58 @@ final class Heli {
             fl.tRef = fl.tHover;
             fl.T = fl.tAccel + TA / 2f + (half + margin + Math.abs(fl.xRef)) / fl.v0 + 3f;
         }
-        // where it starts, so that at tRef it is at xRef, D ahead
-        float[] s = new float[3];
-        integrate(fl, fl.tRef, s);
-        fl.X0 = fl.xRef - s[0];
-        fl.Z0 = fl.D - s[1];
+        // where it starts, so that at tRef it is at xRef, D ahead; and when it has flown out of sight (2.58: the pass
+        // ended at a set time, and a curve away into the distance, slowing on screen as it went, could still be in sight
+        // then and vanish). A curve that would take too long to leave turns less.
+        for (int tries = 0; ; tries++) {
+            float[] s = new float[3];
+            integrate(fl, fl.tRef, s);
+            fl.X0 = fl.xRef - s[0];
+            fl.Z0 = fl.D - s[1];
+            fl.end = leaves(fl, w, h);
+            if (fl.end > 0f || fl.kind != 1 || tries >= 3) break;
+            fl.turn *= 0.6f;
+        }
+        if (fl.end < 0f) {
+            fl.end = LONGEST;
+            fl.fade = true;
+        }
+        // as often as the plane in the distance: every 46 to 80 s (2.58; it was every 95 to 165 s), and never so soon
+        // that a pass would start before the last has gone
+        Random rt = new Random(seed ^ 0x4E11L);
+        fl.period = Math.max(46 + rt.nextInt(34), fl.end + 6f);
+        fl.phase = rt.nextFloat() * fl.period;
         return fl;
+    }
+
+    /** Whether it is out of the cell at (x, y) on screen, {@code z} metres off: the whole of it, rotor and tail. */
+    private static boolean outside(float x, float y, float z, float w, float h) {
+        float r = 6.5f * 1.2f * w / z + 2f;
+        return x + r < 0f || x - r > w || y + r < 0f || y - r > h;
+    }
+
+    /** When, after its middle, it has flown out of the cell; -1 if not within the longest a pass may last. */
+    private static float leaves(Flight fl, float w, float h) {
+        float focal = 1.2f * w, x = 0f, z = 0f;
+        int n = (int) (LONGEST / DT);
+        for (int i = 0; i < n; i++) {
+            float tm = (i + 0.5f) * DT, v = speed(fl, tm), a = heading(fl, tm);
+            x += v * (float) Math.cos(a) * DT;
+            z += v * (float) Math.sin(a) * DT;
+            float t = (i + 1) * DT;
+            if (t <= fl.tRef) continue;
+            float X = fl.X0 + x, Z = fl.Z0 + z, Y = fl.Y + rise(fl, t);
+            if (Z < 1f) continue;
+            if (outside(w / 2f + X * focal / Z, h * CityScene.HORIZON - Y * focal / Z, Z, w, h)) return t + 0.3f;
+        }
+        return -1f;
+    }
+
+    /** Whether it is out of sight {@code tau} seconds into its pass (for checking that passes start and end so). */
+    static boolean outOfSight(Flight fl, float tau, float w, float h) {
+        float[] o = new float[5];
+        at(fl, tau, w, h, o);
+        return o[2] < 1f || outside(o[3], o[4], o[2], w, h);
     }
 
     private static float smooth(float a, float b, float x) {
@@ -240,13 +306,14 @@ final class Heli {
         Model m = model();
         if (m == null) return;
         float w = L.w, h = L.h;
-        Random r = new Random(seed ^ 0x4E11L);
-        float period = 95 + r.nextInt(70), phase = r.nextFloat() * period;
-        float tau = (t + phase) % period;
         Flight fl = flight(seed, w, h, px);
-        if (tau > fl.T) return;
+        float tau = (t + fl.phase) % fl.period;
+        if (tau > fl.end) return;
+        float alpha = fl.fade ? 1f - smooth(fl.end - 3f, fl.end, tau) : 1f;
         synchronized (Heli.class) {
+            int saved = alpha < 1f ? c.saveLayerAlpha(null, Math.round(255 * alpha)) : -1;
             render(c, L, l, m, fl, tau, t, px);
+            if (saved >= 0) c.restoreToCount(saved);
         }
     }
 
@@ -296,25 +363,36 @@ final class Heli {
 
         // the light: the sun's side, from a little behind the camera (as the buildings' lit faces), less of it under cloud
         float day = Sky.clamp((l.e + 4f) / 14f), soft = l.diffuse;
-        float Lx = (l.sunLeft ? -0.62f : 0.62f), Ly = 0.45f + 0.35f * day, Lz = -0.5f;
+        // (mostly from the front: the walls facing the camera are the city's lit ones)
+        float Lx = (l.sunLeft ? -0.5f : 0.5f), Ly = 0.5f + 0.3f * day, Lz = -0.8f;
         float ll = (float) Math.sqrt(Lx * Lx + Ly * Ly + Lz * Lz);
         Lx /= ll; Ly /= ll; Lz /= ll;
+        // its colours are the city's (2.57; it was white with a fifth of the light's colour, so a sunlit white at dawn
+        // over a navy and violet city): its white paint lit as the buildings' lit faces are, a little lighter by day for
+        // being white, and in shade as theirs are; its trim and mast darker, its glass the shade with the sky in it
+        float dayK = Sky.clamp((l.e - 6f) / 14f); // how much of a high sun there is
         int[] lit = new int[4], shade = new int[4];
-        int[] base = {0xFFEEEDF1, 0xFF2B2F3D, 0xFF7B7F8D, Scene.mix(0xFF1C273D, l.mid, 0.3f)};
-        int night = 0xFF141A33;
-        float nightK = 0.6f * l.night; // at night a dark shape, still to be made out against the sky
-        for (int k = 0; k < 4; k++) {
-            int b = base[k];
-            int li = Palette.mixLab(b, l.lit, k == PAINT ? 0.22f : 0.12f);
-            int sh = Palette.mixLab(Scene.mix(b, 0xFF000000, k == PAINT ? 0.4f : 0.25f), l.shade, k == PAINT ? 0.5f : 0.3f);
-            if (soft > 0f) { // under cloud the light comes from all the sky: less between sun and shade, a little veiled
-                li = Scene.mix(li, Palette.mixLab(li, sh, 0.35f), soft);
-                li = Scene.mix(li, l.veil, 0.12f * soft);
-                sh = Scene.mix(sh, l.veil, 0.1f * soft);
+        lit[PAINT] = Palette.mixLab(l.lit, 0xFFFFFFFF, 0.08f + 0.32f * dayK);
+        // white paint in shade still takes a lot of the sky's light: lighter than a wall's shade by day
+        shade[PAINT] = Palette.mixLab(Palette.mixLab(l.shade, l.lit, 0.12f + 0.3f * dayK), L.sky[1], 0.2f * dayK);
+        lit[DARK] = Palette.mixLab(l.shade, 0xFF000000, 0.3f);
+        shade[DARK] = Palette.mixLab(l.shade, 0xFF000000, 0.5f);
+        lit[MID] = Palette.mixLab(l.near, l.lit, 0.2f);
+        shade[MID] = Palette.mixLab(l.shade, 0xFF000000, 0.15f);
+        lit[GLASS] = Palette.mixLab(l.shade, L.sky[1], 0.35f);
+        shade[GLASS] = Palette.mixLab(l.shade, 0xFF000000, 0.3f);
+        if (soft > 0f) { // under cloud the light comes from all the sky: less between sun and shade, a little veiled
+            for (int k = 0; k < 4; k++) {
+                lit[k] = Scene.mix(Scene.mix(lit[k], Palette.mixLab(lit[k], shade[k], 0.35f), soft), l.veil, 0.12f * soft);
+                shade[k] = Scene.mix(shade[k], l.veil, 0.1f * soft);
             }
-            lit[k] = Scene.mix(li, night, nightK);
-            shade[k] = Scene.mix(sh, night, nightK * 0.9f);
         }
+        // and a low sun rims what faces it in the city's rim colour, as it does the roofs and the edges of the buildings:
+        // the sun in the sky ahead, on its side, low
+        float rimK = (1f - dayK) * (1f - soft) * (1f - l.night);
+        float Rx = l.sunLeft ? -0.8f : 0.8f, Ry = Math.max(0.12f, (float) Math.sin(Math.toRadians(Math.max(0f, l.e)))), Rz = 0.55f;
+        float rl = (float) Math.sqrt(Rx * Rx + Ry * Ry + Rz * Rz);
+        Rx /= rl; Ry /= rl; Rz /= rl;
 
         // the faces turned to the camera and the skids' stretches, far to near
         int nk = 0;
@@ -357,7 +435,7 @@ final class Heli {
                 hubZ = Z + m.hx * Az + m.hy * Uz + m.hz * Fz;
         boolean below = -hubX * Ux - hubY * Uy - hubZ * Uz < 0f;
         float spin = (float) (t * 2.0 * Math.PI * 1.35); // as a camera catches it: turning steadily, not a blur alone
-        int bladeC = Scene.mix(Scene.mix(0xFF2B2F3D, l.mid, 0.25f), night, nightK);
+        int bladeC = Scene.mix(shade[DARK], L.sky[1], 0.15f);
         if (below) rotor(c, p, m, hubX, hubY, hubZ, Ax, Ay, Az, Ux, Uy, Uz, Fx, Fy, Fz, focal, cx, hy, spin, bladeC, ppm);
 
         p.setStyle(Paint.Style.FILL_AND_STROKE); // a hair larger, so the seams between faces never show
@@ -386,7 +464,11 @@ final class Heli {
             float sky = 0.5f + 0.5f * NY;
             float kk2 = Math.min(1f, 0.08f + 0.92f * sun + 0.3f * sky * (0.4f + 0.6f * soft));
             int col = Scene.mix(shade[k], lit[k], kk2);
-            if (k == GLASS) col = Scene.mix(col, Scene.mix(L.sky[1], night, nightK), 0.18f + 0.22f * Math.max(0f, NY));
+            if (k == GLASS) col = Scene.mix(col, L.sky[1], 0.12f + 0.2f * Math.max(0f, NY));
+            if (rimK > 0f && k != GLASS) {
+                float rd = NX * Rx + NY * Ry + NZ * Rz;
+                if (rd > 0.25f) col = Scene.mix(col, l.rim, rimK * (k == DARK ? 0.45f : 0.85f) * Math.min(1f, (rd - 0.25f) / 0.55f));
+            }
             if (l.night > 0f && NY < 0f) col = Scene.mix(col, CITY_GLOW, 0.35f * l.night * -NY); // the lit city under it
             p.setColor(col);
             PATH.reset();
