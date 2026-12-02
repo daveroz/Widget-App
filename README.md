@@ -67,7 +67,9 @@ Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab ba
   eye, from its leftmost point clockwise, in the robot's head widths so the two sheets' sizes agree; the sheets
   themselves, others' photos, aren't in the repository), so every size, slant, rounded corner, dome and bowl and where
   the eyes sit are the sheets' own; a wink (the happy left eye, the neutral right one) and asleep (the low blink's line)
-  are made from them; since 2.50 the neutral right eye is the left one's mirror image (on the sheet it's a little taller). The eyes morph from one expression to the next point by point; they blink as the robot does,
+  are made from them; since 2.50 the neutral right eye is the left one's mirror image (on the sheet it's a little taller); since 2.51 surprised's and
+  awe's eyes are each 8% wider than a neutral eye (on the sheet about 30%, too big for the face: the pair 81% of the
+  circle across, now 72%, neutral's 67%), as far apart as the neutral eyes. The eyes morph from one expression to the next point by point; they blink as the robot does,
   both squeezing into one line and opening again (now and then twice; the line, after the user, one whole line exactly
   as long as the open eyes are across, from the left eye's outer edge to the right one's), and glance about at rest; they're happy as
   the app opens, wink at a new tab, focus looking up and aside while you type the fee or the converter's amount or
