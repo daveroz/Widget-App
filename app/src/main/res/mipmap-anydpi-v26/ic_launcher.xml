@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Worldly's icon (2.05): a crystal globe, a meridian and the equator cut into it, on deep space; an icy glint at its
-     top left and a warm one at its bottom right. The monochrome layer is for themed icons (Android 13 and up). -->
+<!-- Worldly's icon (2.60): a crystal ball on deep space with a widget in it, three tiles cut in clear glass and the
+     fourth turned and lit in the ice light; an icy glint at its top left and a warm one at its bottom right. The
+     monochrome layer is for themed icons (Android 13 and up). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
