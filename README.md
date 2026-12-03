@@ -5,7 +5,7 @@ keys and no accounts. Install the APK, add the widget, done.
 
 ## Icon
 
-Since 2.05 a crystal globe, a meridian and the equator cut into it, on deep space: transparent bevelled crystal, an icy glint with an anamorphic streak at its top left and a warm one with halation at its bottom right, haze and film grain (an adaptive icon with a themed monochrome layer). `tools/make_icon.py` draws it.
+Since 2.60 a widget in a crystal ball, on deep space: the "widgets" mark in Nova's materials, three rounded tiles cut in clear glass and the fourth turned 45° and lit solid in the ice light, which spills onto the tiles beside it. The ball is transparent bevelled crystal with an icy glint and an anamorphic streak at its top left, a warm glint with halation at its bottom right, haze and film grain. It's an adaptive icon with a themed monochrome layer (the ball's rim, the three tiles in outline, the lit one solid). `tools/make_icon.py` draws all of it. From 2.05 to 2.59 the ball held a globe instead.
 
 ## Get the APK
 The newest build is always at

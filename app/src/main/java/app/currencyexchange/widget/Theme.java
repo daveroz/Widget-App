@@ -149,9 +149,9 @@ final class Theme {
     private static final android.util.LruCache<Integer, Bitmap> BADGES = new android.util.LruCache<>(4);
 
     /**
-     * The crystal globe for a page's head (2.20; the converter's too since 2.23), {@code size} pixels: the icon's two
-     * layers (deep space and the globe), the globe drawn larger so it fills its ring as the car app's logo does, cut to
-     * a circle. Wear it with a {@link #ring}.
+     * The icon's crystal ball for a page's head (2.20; the converter's too since 2.23; the globe in it is a widget since
+     * 2.60), {@code size} pixels: the icon's two layers (deep space and the ball), the ball drawn larger so it fills its
+     * ring as the car app's logo does, cut to a circle. Wear it with a {@link #ring}.
      */
     static Bitmap badge(Context c, int size) {
         Bitmap hit = BADGES.get(size);

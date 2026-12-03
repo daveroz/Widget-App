@@ -1,7 +1,11 @@
-"""Worldly's app icon (2.05): a crystal sphere cut with a meridian and the equator, on deep space.
-Transparent bevelled crystal; an icy glint at the top left with an anamorphic streak, a warm one at the bottom right
-with halation; haze, a few out-of-focus specks, film grain. Writes the adaptive icon's two layers and the legacy
-icons into the given res directory, and a preview."""
+"""Worldly's app icon (2.60): a crystal sphere on deep space with a widget in it, the "widgets" mark in Nova's
+materials: three rounded tiles cut in clear glass, the fourth turned 45 degrees and lit solid in the ice light, which
+spills onto the tiles' edges beside it. Transparent bevelled crystal; an icy glint at the top left with an anamorphic
+streak, a warm one at the bottom right with halation; haze, a few out-of-focus specks, film grain. Writes the adaptive
+icon's two layers, the legacy icons and the themed icon's silhouette (drawable/ic_launcher_monochrome.xml) into the
+given res directory, and a preview.
+
+    python3 tools/make_icon.py app/src/main/res <preview.png>"""
 import sys, os
 import numpy as np
 from PIL import Image
@@ -17,6 +21,15 @@ rng = np.random.default_rng(20251125)
 
 ICE = np.array([0.80, 0.90, 1.00]); WHITE = np.ones(3); WARM = np.array([1.0, 0.63, 0.31])
 HAL = np.array([1.0, 0.35, 0.18]); STREAK = np.array([0.55, 0.78, 1.0])
+KEY = np.array([0x8F, 0xCB, 0xFF]) / 255.0       # Nova's light at rest
+KEY_DEEP = np.array([0x2F, 0x7F, 0xE8]) / 255.0
+KEY_HOT = np.array([0xE9, 0xF6, 0xFF]) / 255.0
+
+# the widget's proportions
+TILE = 0.46                     # a tile's side, in radii of the ball
+GAP = 0.25                      # the gap between tiles, in tiles
+CORNER = 0.20                   # a tile's corner, in tiles
+LAMP = 0.92                     # the lit tile's side, in tiles (it's turned 45 degrees)
 
 def g(v, s):
     return np.exp(-(v / s) ** 2)
@@ -35,6 +48,18 @@ def blur(a, s):
 
 def col(mask, colour):
     return mask[..., None] * colour[None, None, :]
+
+def box_sdf(x0, y0, hx, hy, r, turn=0.0):
+    """Signed distance (pixels) to a rounded rectangle round (x0, y0), half hx by hy, turned by `turn`: negative inside."""
+    px, py = xx - x0, yy - y0
+    if turn:
+        c, s = np.cos(turn), np.sin(turn)
+        px, py = c * px + s * py, -s * px + c * py
+    qx, qy = np.abs(px) - hx + r, np.abs(py) - hy + r
+    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+
+def fill(sdf):
+    return np.clip(0.5 - sdf, 0, 1)
 
 # ---------------------------------------------------------------- the background: deep space, haze, specks, grain
 bg = np.zeros((S, S, 3), np.float32) + np.array([0.016, 0.021, 0.034])
@@ -71,31 +96,40 @@ thick = np.clip((d - (R - bev)) / bev, 0, 1) * inside
 rimcol = col(0.34 + 1.3 * w_ice, ICE) + col(1.05 * w_warm, WARM)
 light += rimcol * (edge + inner)[..., None]
 light += rimcol * (thick ** 2 * 0.22)[..., None]   # the bevel's polished slope, brightest at the edge
-# the cuts: a meridian and the equator, each a bright line with its shadow beside it, brighter towards the light
-def ell(rx, ry):
-    f = (dx / rx) ** 2 + (dy / ry) ** 2 - 1
-    gx, gy = 2 * dx / rx ** 2, 2 * dy / ry ** 2
-    return f / (np.hypot(gx, gy) + 1e-6)
-def cut(de, clip, back=None):
-    lit = np.clip(0.3 + 0.7 * (-(dx + dy) / (1.4 * R) + 0.35), 0.15, 1)
-    if back is not None: lit = lit * back
-    return g(de, 2.6) * lit * clip, g(de - 4.2, 2.3) * clip
-clip = np.clip((R - 0.8 * bev) - d, 0, 1)
-MR, MZ = (0.40 * R, 0.90 * R), (0.90 * R, 0.17 * R)
-dm, dz = ell(*MR), ell(*MZ)
-# the facets the two cuts make, each catching a different share of the light (a cut gem, lit from the top left)
-inner_m = np.clip(-dm / 1.5 + 0.5, 0, 1)                 # inside the meridian
-arc = MZ[1] * np.sqrt(np.clip(1 - (dx / MZ[0]) ** 2, 0, 1))  # the equator's front curve
-upper = np.clip((arc - dy) / 1.5 + 0.5, 0, 1)            # above it
-left = np.clip(-dx / 1.5 + 0.5, 0, 1)
-facet = (upper * ((1 - inner_m) * left * 0.17 + inner_m * 0.11 + (1 - inner_m) * (1 - left) * 0.06)
-         + (1 - upper) * ((1 - inner_m) * left * 0.08 + inner_m * 0.05 + (1 - inner_m) * (1 - left) * 0.035))
-light += col(facet * clip, ICE) * 0.75
-light += col((1 - upper) * (1 - inner_m) * (1 - left) * clip * 0.05, WARM)
-for de, back in ((dm, None), (dz, np.where(dy < 0, 0.45, 1.0))):     # the equator's far side, seen through, fainter
-    hi, lo = cut(de, clip, back)
-    light += col(hi * 1.0, ICE)
-    glass = glass * (1 - 0.5 * lo[..., None])
+# ---------------------------------------------------------------- the widget: three tiles cut in clear glass, the fourth lit
+post = []   # (mask, colour) laid over the toned picture: the light, solid
+lit = np.clip(0.3 + 0.7 * (-(dx + dy) / (1.4 * R) + 0.35), 0.15, 1)   # how much a cut faces the light (top left)
+tw = TILE * R
+rc = CORNER * tw
+step = (tw + GAP * tw) / 2                                  # a tile's middle, from the grid's
+lamp_reach = (LAMP * tw / 2 - rc) * np.sqrt(2) + rc        # the lit tile, turned, reaches further than a tile
+shift = (lamp_reach - tw / 2) / 2                          # so the whole mark sits in the middle of the ball
+gx, gy = cx - shift, cy + shift
+lx, ly = gx + step, gy - step                             # the lit tile, at the top right
+tiles_sdf = np.minimum(np.minimum(box_sdf(gx - step, gy - step, tw / 2, tw / 2, rc),
+                                  box_sdf(gx - step, gy + step, tw / 2, tw / 2, rc)),
+                       box_sdf(gx + step, gy + step, tw / 2, tw / 2, rc))
+tiles = fill(tiles_sdf)
+# their faces: deeper glass, a faint frost; the light beside them spills onto the edges that face it
+spill = np.exp(-np.hypot(xx - lx, yy - ly) / (0.62 * tw))
+glass = glass * (1 - 0.25 * tiles[..., None])
+light += col(tiles * (0.03 + 0.05 * lit), ICE) + col(tiles * spill * 0.05, KEY)
+# the cuts' lit edges, brightest where they face the light (top left), and the bevel's other face inside
+light += col(g(tiles_sdf, 1.6) * (0.36 + 0.72 * lit), ICE) + col(g(tiles_sdf, 1.5) * spill * 0.8, KEY)
+light += col(g(tiles_sdf + 4.5, 1.6) * 0.18 * lit, ICE)
+glass = glass * (1 - 0.35 * g(tiles_sdf - 3.0, 2.0)[..., None])
+# the lit tile: solid in the light, hotter towards its top left edge, deeper towards its bottom right, a paler rim
+lamp_sdf = box_sdf(lx, ly, LAMP * tw / 2, LAMP * tw / 2, rc, np.pi / 4)
+lamp = fill(lamp_sdf)
+tf = np.clip(((xx - lx) + (yy - ly)) / np.sqrt(2) / (LAMP * tw) + 0.5, 0, 1)   # 0 at its top left edge, 1 at its bottom right
+lamp_col = KEY[None, None, :] * (1 - 0.5 * tf[..., None]) + KEY_DEEP[None, None, :] * (0.5 * tf[..., None])
+lamp_col = lamp_col * 0.84 + KEY_HOT[None, None, :] * 0.16 * g(tf, 0.3)[..., None]
+rim = (g(lamp_sdf + 2.6, 1.7) * (0.25 + 0.75 * (1 - tf)))[..., None]
+lamp_col = lamp_col * (1 - rim) + KEY_HOT[None, None, :] * rim
+post.append((lamp, np.clip(lamp_col, 0, 1)))
+light += blur(col(lamp, KEY), 12) * 0.42 + blur(col(lamp, KEY_DEEP), 34) * 0.36
+# the crystal catches it: the bevel near it, faintly
+light += col((edge + inner + thick ** 2 * 0.3) * np.exp(-np.hypot(xx - lx, yy - ly) / (0.9 * R)) * 0.35, KEY)
 
 # ---------------------------------------------------------------- the glints
 def star(x0, y0, core, halo, spikes_h, spikes_v, tint, halo_col, strength):
@@ -116,7 +150,6 @@ glints += col(g(yy - iy, 2.2) * np.exp(-np.abs(xx - ix) / 640) * 0.22, STREAK)  
 glints += star(wx, wy, 6, 26, 180, 42, WARM, WARM, 0.85)
 glints += col(g(np.hypot(xx - wx, yy - wy) - 58, 13) * 0.07, HAL)                 # halation round the warm one
 glints += col(g(np.hypot(xx - wx, yy - wy), 95) * 0.08, WARM)
-glints += star(cx, cy - 0.90 * R, 3, 12, 60, 22, ICE, ICE, 0.4)                # a spark where the meridian meets the top
 light += glints
 
 # bloom: the brightest light spreads a little into the haze
@@ -133,6 +166,9 @@ fg_p = glass * body_a[..., None] + light                     # premultiplied lig
 fg_p = tone(fg_p) + grain[..., None] * 0.008 * inside[..., None]
 lightness = np.clip(tone(light).max(axis=2), 0, 1)
 fg_a = np.clip(body_a + (1 - body_a) * lightness, 0, 1)
+for m, c in post:                                            # the solid light, over the ball
+    fg_p = fg_p * (1 - m[..., None]) + c * m[..., None]
+    fg_a = fg_a * (1 - m) + m
 
 def chroma(img, amt=0.0022):
     """A touch of colour fringe: red a hair outward, blue a hair inward, from the centre."""
@@ -200,4 +236,44 @@ for s in small:
     sheet.paste(s, (x, P + 20)); x += s.width + 30
 sheet.save(prev)
 comp_img.save(os.path.splitext(prev)[0] + '_full.png')
+
+
+# ---------------------------------------------------------------- the themed icon: the ball's rim, the tiles, the lit one solid
+def monochrome():
+    u = 108 / S                                   # dp per pixel
+    fmt = lambda v: ('%.2f' % v).rstrip('0').rstrip('.')
+
+    def circle(x, y, r):
+        x, y, r = x * u, y * u, r * u
+        return 'M%s,%sa%s,%s 0,1 1,%s,0a%s,%s 0,1 1,%s,0z' % (fmt(x - r), fmt(y), fmt(r), fmt(r), fmt(2 * r), fmt(r), fmt(r), fmt(-2 * r))
+
+    def rrect(x, y, h, r):                        # a rounded square round (x, y), h from its middle to a side
+        x0, y0, x1, y1, r = ((x - h) * u, (y - h) * u, (x + h) * u, (y + h) * u, r * u)
+        return ('M%s,%sH%sA%s,%s 0 0 1 %s,%sV%sA%s,%s 0 0 1 %s,%sH%sA%s,%s 0 0 1 %s,%sV%sA%s,%s 0 0 1 %s,%sz' % (
+            fmt(x0 + r), fmt(y0), fmt(x1 - r), fmt(r), fmt(r), fmt(x1), fmt(y0 + r), fmt(y1 - r), fmt(r), fmt(r),
+            fmt(x1 - r), fmt(y1), fmt(x0 + r), fmt(r), fmt(r), fmt(x0), fmt(y1 - r), fmt(y0 + r), fmt(r), fmt(r),
+            fmt(x0 + r), fmt(y0)))
+
+    sw = 2.2                                      # the tiles' outline (dp), drawn inside their edge
+    h = tw / 2 - sw / 2 / u
+    tiles = ''.join(rrect(x, y, h, rc - sw / 2 / u) for x, y in ((gx - step, gy - step), (gx - step, gy + step), (gx + step, gy + step)))
+    return f'''<?xml version="1.0" encoding="utf-8"?>
+<!-- The themed-icon silhouette (generated by tools/make_icon.py): the ball's rim, the widget's three glass tiles in
+     outline and the lit one, turned, solid -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.2"
+        android:pathData="{circle(cx, cy, R - 1.0 / u)}" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="{fmt(sw)}"
+        android:pathData="{tiles}" />
+    <group android:rotation="45" android:pivotX="{fmt(lx * u)}" android:pivotY="{fmt(ly * u)}">
+        <path android:fillColor="#FFFFFFFF" android:pathData="{rrect(lx, ly, LAMP * tw / 2, rc)}" />
+    </group>
+</vector>
+'''
+
+
+os.makedirs(os.path.join(res, 'drawable'), exist_ok=True)
+with open(os.path.join(res, 'drawable/ic_launcher_monochrome.xml'), 'w') as f:
+    f.write(monochrome())
 print('ok')
