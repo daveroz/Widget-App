@@ -79,6 +79,21 @@ Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab ba
   and rolling round at a swap; happy when you allow something, sad (looking down) when you don't; a tap gets glee, a
   wink, happy, awe or surprise; left alone 45 seconds they grow sleepy and close to the blink's line (and stop blinking
   and moving), and wake up surprised.
+- **They nod along to the music** (2.61, as Deco's do, `Beat`): while a page or the converter is on screen and
+  something plays, once the song's beat is found the eyes dip a little on every beat (lowest on the beat, then slowly back
+  up), squash slightly at the bottom, step to one side and back on alternate beats and blink on a beat; music keeps them
+  awake. It needs **Sound levels** allowed (the phone's own sound through the audio visualizer, never the microphone).
+  The page listens only while something plays when Worldly can see what's playing, and whenever it's on screen when it
+  can't. Android scales every few milliseconds of the visualizer's sound to fill its range, so how loud a moment is says
+  nothing; what still shows is the sound's shape. From 20 frames a second Deco's and Worldly's `Beat` keeps how much
+  each band rose against the rest over the last 12 seconds (a hi-hat or a snare counts as much as a kick, and a phone's
+  speaker hardly plays bass), and twice a second finds the tempo where those rises repeat best (60 to 180 BPM, pinned
+  down to a tenth of a BPM) and where its beats fall. A beat clock runs at it, from 68 to 136 BPM (a song at 150 is
+  nodded to at 75), nudged towards each finding; when the hi-hats tick on every half beat as loud as the beats, it tells
+  which is the beat slowly, by where the rises keep coming louder. It nods once the tempo has held for three seconds and
+  the beat has been kept for two and a half more (seven when it only just stands out from other tempos, so talk doesn't
+  set it off), about eight seconds into a song; nods on through a break for four seconds; takes up a new song straight
+  after the last once its tempo has held for three seconds; and stops within a second or so of the music stopping.
 - **Choices are segmented controls** (`Segmented`): a recessed track, the options side by side with their icons, the
   chosen one white on a raised pill that slides across to whatever you pick.
 
@@ -224,7 +239,8 @@ from there, so one edit restyles everything.
 ## Code map (`app/src/main/java/app/currencyexchange/widget/`)
 `Renderer` draws everything onto one bitmap; `Trend` sets the rate history's window (no longer drawn since 2.01); `Fetcher` does all network calls; `Store` holds settings
 and cache; `SunCalc` offline sun times; `WidgetProvider` + `RefreshJobService` handle updates;
-`MainActivity` is the app (its four tabs; `Segmented` its choices, `Glyph` its icons); `Util`, `Net`, `Flags` are helpers.
+`MainActivity` is the app (its four tabs; `Segmented` its choices, `Glyph` its icons, `Face` the eyes at the top, `Groove`
+its ears for the eyes' nodding and `Beat` the beat they nod to); `Util`, `Net`, `Flags` are helpers.
 Sound widget: `NowPlaying` reads the playing media session (through `MediaListener`, the notification listener),
 `SoundWave` gives the sound's levels (audio visualizer, or made-up levels that move like music), `SoundLights` is the
 wall of lamps (`Airstream` its motion when nothing plays), `SoundRecord` the LP, `SoundPicture` lays out one widget's picture, `Scene` and `Colours` give its
