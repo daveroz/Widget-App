@@ -94,6 +94,8 @@ Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab ba
   the beat has been kept for two and a half more (seven when it only just stands out from other tempos, so talk doesn't
   set it off), about eight seconds into a song; nods on through a break for four seconds; takes up a new song straight
   after the last once its tempo has held for three seconds; and stops within a second or so of the music stopping.
+  While Worldly is behind another app the faces hold still and post nothing (2.62, as Deco's), and the page stops
+  listening.
 - **Choices are segmented controls** (`Segmented`): a recessed track, the options side by side with their icons, the
   chosen one white on a raised pill that slides across to whatever you pick.
 

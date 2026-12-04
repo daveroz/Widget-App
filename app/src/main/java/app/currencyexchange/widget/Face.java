@@ -404,9 +404,27 @@ final class Face extends View {
         ui.postDelayed(grooveCheck, 500);
     }
 
+    private boolean running = true;
+
+    /**
+     * Lives while its page is on screen; otherwise it holds still and posts nothing (2.62, as Deco's): no blinking,
+     * glancing, dozing off or checking for a beat while Worldly is behind another app.
+     */
+    void setRunning(boolean run) {
+        if (running == run) return;
+        running = run;
+        if (run && isAttachedToWindow()) {
+            ui.postDelayed(doze, IDLE_MS);
+            startIdle();
+        } else if (!run) {
+            stop();
+        }
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (!running) return;
         ui.postDelayed(doze, IDLE_MS);
         startIdle();
     }
@@ -414,11 +432,18 @@ final class Face extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        stop();
+    }
+
+    private void stop() {
         ui.removeCallbacksAndMessages(null);
         removeCallbacks(nodFrame);
         grooveTicking = false;
         groove = 0f;
+        flashing = false;
         for (ValueAnimator a : new ValueAnimator[]{morph, blinker, glancer, spinner}) if (a != null) a.cancel();
+        blink = 0f;
+        snap(asleep() ? restName : curName);
     }
 
     @Override
