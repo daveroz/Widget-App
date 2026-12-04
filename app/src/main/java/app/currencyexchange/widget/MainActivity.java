@@ -67,6 +67,8 @@ public class MainActivity extends Activity {
     private GlassBar dock;
     /** The faces at the top of the pages (2.45): they all react together. */
     private final java.util.List<Face> faces = new java.util.ArrayList<>();
+    /** The pages' ears (2.61): the faces nod along to what's playing while the app is on screen. */
+    private Groove groove;
 
     /** Every page's face shows {@code name} for {@code ms}, then its smile again. */
     private void react(String name, long ms) {
@@ -573,6 +575,7 @@ public class MainActivity extends Activity {
         WidgetProvider.kick(app); // (re)start the per-minute clock alarms
         statusTicker.run();
         stage.setRunning(true);
+        if (groove != null) groove.start();
         react("happy", 1500); // a welcome (2.45)
         // The song changed while the screen was away: draw it again in the new light.
         ui.post(() -> {
@@ -586,6 +589,7 @@ public class MainActivity extends Activity {
         resumed = false;
         ui.removeCallbacks(statusTicker);
         stage.setRunning(false);
+        if (groove != null) groove.stop();
         if (fee != null) {
             ui.removeCallbacks(saveFee);
             saveFee.run();
@@ -1043,6 +1047,8 @@ public class MainActivity extends Activity {
         badge.setBackground(Theme.disc(this));
         Face face = new Face(this);
         faces.add(face);
+        if (groove == null) groove = new Groove(this);
+        face.setBeat(groove.beat()); // it nods along to what's playing (2.61)
         // the eyes' view the whole circle (2.49: their size is set against it, Face.HEAD_TO_CIRCLE)
         badge.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         badge.setForeground(Theme.ring(this));

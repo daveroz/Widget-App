@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
@@ -27,10 +28,22 @@ import java.util.Random;
  * sit, and the eyes morph from one to the next point by point. They blink as the robot does, both squeezing into one
  * long line and opening again, glance about, think looking up, roll when dizzy, nod off when left alone and wake up
  * surprised. {@link #flash} shows an expression for a while, then the resting one again.
+ * <p>
+ * Since 2.61 they nod along to what's playing, as Deco's do: once {@link Beat} has found a steady beat ({@link #setBeat}),
+ * the eyes dip on every beat (down into it, the lowest on the beat, and slowly back up), squash a little at the bottom,
+ * step aside and back on alternate beats, and blink on a beat. Music keeps them awake; it wakes them if they had nodded
+ * off.
  */
 final class Face extends View {
     /** How long left alone before it nods off. */
     private static final long IDLE_MS = 45_000L;
+    /**
+     * Nodding along (2.61): how far the eyes dip on a beat (in the robot's head widths), how much they squash at the
+     * bottom, and how far they step aside on alternate beats (as a glance, of its reach).
+     */
+    static final float NOD = 0.035f, SQUASH = 0.08f, STEP = 0.45f;
+    /** How long it takes to start nodding along, and to stop. */
+    private static final float GROOVE_IN_S = 0.8f, GROOVE_OUT_S = 0.6f;
     /** Where the eyes' middle sits on the robot's head (in its widths, up from its screen's bottom). */
     private static final float MID_Y = -0.585f;
     /**
@@ -126,6 +139,11 @@ final class Face extends View {
     private String curName = "", restName = "neutral";
     private boolean flashing;
     private ValueAnimator morph, blinker, glancer, spinner;
+    /** The song's beat (2.61), or null; and how much it's nodding along to it, 0 to 1, easing in and out. */
+    private Beat beat;
+    private float groove;
+    private long grooveAt;
+    private boolean grooveTicking;
 
     private final Runnable back = () -> {
         flashing = false;
@@ -139,13 +157,48 @@ final class Face extends View {
     };
     private final Runnable blinkLater = new Runnable() {
         @Override public void run() {
-            blinkOnce(rnd.nextFloat() < 0.15f);
+            boolean twice = rnd.nextFloat() < 0.15f;
+            if (groove > 0.5f && beat != null) {
+                // nodding along: the blink lands on a beat, its eyes shut as the nod is lowest
+                ui.postDelayed(() -> blinkOnce(twice), Math.max(0, beat.msToNextBeat(SystemClock.uptimeMillis()) - 90));
+            } else {
+                blinkOnce(twice);
+            }
             ui.postDelayed(this, 2600 + rnd.nextInt(3600));
+        }
+    };
+    /** Twice a second: a steady beat starts the nodding (and keeps it awake), and none lets it stop. */
+    private final Runnable grooveCheck = new Runnable() {
+        @Override public void run() {
+            if (grooving()) {
+                touch(); // music keeps it awake, and wakes it
+                if (!grooveTicking) {
+                    grooveTicking = true;
+                    grooveAt = SystemClock.uptimeMillis();
+                    glance(0f, 0f);
+                    postOnAnimation(nodFrame);
+                }
+            }
+            ui.removeCallbacks(this); // waking it may have started the checks again
+            ui.postDelayed(this, 500);
+        }
+    };
+    /** A frame of nodding along: eases in or out, and draws. */
+    private final Runnable nodFrame = new Runnable() {
+        @Override public void run() {
+            long now = SystemClock.uptimeMillis();
+            float dt = Math.min(0.1f, (now - grooveAt) / 1000f);
+            grooveAt = now;
+            boolean on = grooving();
+            groove = on ? Math.min(1f, groove + dt / GROOVE_IN_S) : Math.max(0f, groove - dt / GROOVE_OUT_S);
+            invalidate();
+            if (on || groove > 0f) postOnAnimation(this);
+            else grooveTicking = false;
         }
     };
     private final Runnable glanceLater = new Runnable() {
         @Override public void run() {
-            if (!flashing && "neutral".equals(curName)) {
+            if (!flashing && groove == 0f && "neutral".equals(curName)) {
                 // mostly back to the middle, now and then a look aside
                 boolean aside = rnd.nextFloat() < 0.55f;
                 glance(aside ? rnd.nextFloat() * 1.6f - 0.8f : 0f, aside ? rnd.nextFloat() * 0.8f - 0.4f : 0f);
@@ -169,6 +222,37 @@ final class Face extends View {
             flash(fun[rnd.nextInt(fun.length)], 1600);
         });
         setContentDescription("Face");
+    }
+
+    /** The beat to nod along to (2.61), while it's steady. */
+    void setBeat(Beat b) {
+        beat = b;
+    }
+
+    /** How much it's nodding along, 0 to 1 (for tests). */
+    float noddingForTests() {
+        return groove;
+    }
+
+    /** Whether there's a beat to nod to now (awake or not: it wakes for it). */
+    private boolean grooving() {
+        return beat != null && beat.steady(SystemClock.uptimeMillis());
+    }
+
+    /** How far down the nod is at {@code p} of the way through a beat: 1, the lowest, on the beat. */
+    static float dip(float p) {
+        if (p < 0.45f) return 0.5f + 0.5f * (float) Math.cos(Math.PI * p / 0.45f); // back up after the beat
+        if (p > 0.75f) return 0.5f - 0.5f * (float) Math.cos(Math.PI * (p - 0.75f) / 0.25f); // down into the next
+        return 0f;
+    }
+
+    /** Where the eyes are across, -1 to 1, at {@code beats} counted: a step to one side on a beat, the other on the next. */
+    static float step(double beats) {
+        long k = (long) Math.floor(beats);
+        float p = (float) (beats - k), side = (k & 1) == 0 ? 1f : -1f;
+        float u = Math.min(1f, p / 0.35f);
+        u = u * u * (3 - 2 * u);
+        return side * (2 * u - 1);
     }
 
     /** The expression it goes back to (shown now unless another is showing for a while). */
@@ -314,8 +398,10 @@ final class Face extends View {
     private void startIdle() {
         ui.removeCallbacks(blinkLater);
         ui.removeCallbacks(glanceLater);
+        ui.removeCallbacks(grooveCheck);
         ui.postDelayed(blinkLater, 1800 + rnd.nextInt(2000));
         ui.postDelayed(glanceLater, 1200 + rnd.nextInt(1500));
+        ui.postDelayed(grooveCheck, 500);
     }
 
     @Override
@@ -329,6 +415,9 @@ final class Face extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         ui.removeCallbacksAndMessages(null);
+        removeCallbacks(nodFrame);
+        grooveTicking = false;
+        groove = 0f;
         for (ValueAnimator a : new ValueAnimator[]{morph, blinker, glancer, spinner}) if (a != null) a.cancel();
     }
 
@@ -336,8 +425,16 @@ final class Face extends View {
     protected void onDraw(Canvas c) {
         if (n == 0) return;
         float w = getWidth(), h = getHeight(), s = Math.min(w, h) * HEAD_TO_CIRCLE; // the view is the circle
+        // nodding along: down on the beat, a little squashed at the bottom, and a step aside each beat
+        float nod = 0f, across = 0f;
+        if (groove > 0f && beat != null) {
+            double b = beat.beatsAt(SystemClock.uptimeMillis());
+            nod = dip((float) (b - Math.floor(b))) * groove;
+            across = step(b) * STEP * groove;
+        }
         // the look: the eyes shift a little (in head widths)
-        float ox = w / 2f + lookX * 0.045f * s, oy = h / 2f + lookY * 0.035f * s;
+        float ox = w / 2f + (lookX + across) * 0.045f * s, oy = h / 2f + lookY * 0.035f * s + nod * NOD * s;
+        float squash = 1f - SQUASH * nod, spread = 1f + SQUASH * 0.5f * nod;
         float[][] blinkTo = blink > 0f ? looks.get("blinklow") : null;
         // both eyes one shape, painted once: where they meet (the blink's one line) there's no seam
         path.reset();
@@ -348,15 +445,15 @@ final class Face extends View {
         for (int side = 0; side < 2; side++) {
             float[] e = cur[side];
             // a blink: both eyes squeeze into the robot's one long line, at their own height
-            float cy = 0f, by = 0f;
-            if (blinkTo != null) {
-                for (int i = 1; i < 2 * n; i += 2) {
-                    cy += e[i];
-                    by += blinkTo[side][i];
-                }
-                cy /= n;
-                by /= n;
+            float cy = 0f, by = 0f, cx = 0f;
+            for (int i = 0; i < 2 * n; i += 2) {
+                cx += e[i];
+                cy += e[i + 1];
+                if (blinkTo != null) by += blinkTo[side][i + 1];
             }
+            cx /= n;
+            cy /= n;
+            by /= n;
             for (int i = 0; i <= n; i++) {
                 int k = (i % n) * 2, k2 = ((i + 1) % n) * 2;
                 float x1 = e[k], y1 = e[k + 1], x2 = e[k2], y2 = e[k2 + 1];
@@ -366,6 +463,12 @@ final class Face extends View {
                     y1 += (b[k + 1] - by + cy - y1) * blink;
                     x2 += (b[k2] - x2) * blink;
                     y2 += (b[k2 + 1] - by + cy - y2) * blink;
+                }
+                if (nod > 0f) { // squashed round the eye's own middle
+                    x1 = cx + (x1 - cx) * spread;
+                    x2 = cx + (x2 - cx) * spread;
+                    y1 = cy + (y1 - cy) * squash;
+                    y2 = cy + (y2 - cy) * squash;
                 }
                 // a smooth outline: through the middles of its sides, its points the curves' handles
                 float px1 = ox + x1 * s, py1 = oy + (y1 - MID_Y) * s;

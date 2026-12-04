@@ -126,7 +126,7 @@ final class NowPlaying {
         return best;
     }
 
-    private static boolean isPlaying(MediaController c) {
+    static boolean isPlaying(MediaController c) {
         PlaybackState s = c.getPlaybackState();
         return s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING);
     }

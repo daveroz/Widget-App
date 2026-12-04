@@ -56,6 +56,7 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        groove = new Groove(this);
         row = Math.max(0, Math.min(Store.count(this) - 1,
                 getIntent().getIntExtra(EXTRA_ROW, Store.sp(this).getInt("convRow", 0))));
         reverse = Store.sp(this).getBoolean("convRev", false);
@@ -71,6 +72,7 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        groove.start();
         final Context app = getApplicationContext();
         new Thread(() -> {
             if (!Fetcher.refreshMarket(app, false)) return;
@@ -84,6 +86,7 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        groove.stop();
         Store.sp(this).edit().putString("convAmt", amount.getText().toString())
                 .putInt("convRow", row).putBoolean("convRev", reverse).apply();
     }
@@ -102,6 +105,7 @@ public class ConverterActivity extends Activity {
         FrameLayout badge = new FrameLayout(this);
         badge.setBackground(Theme.disc(this));
         face = new Face(this);
+        face.setBeat(groove.beat()); // it nods along to what's playing (2.61)
         // the eyes' view the whole circle (2.49: their size is set against it, Face.HEAD_TO_CIRCLE)
         badge.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         badge.setForeground(Theme.ring(this));
@@ -346,6 +350,8 @@ public class ConverterActivity extends Activity {
 
     /** The face at the top (2.45). */
     private Face face;
+    /** Its ears (2.61): it nods along to what's playing while the converter is open. */
+    private Groove groove;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /**
