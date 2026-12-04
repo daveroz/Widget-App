@@ -575,6 +575,7 @@ public class MainActivity extends Activity {
         WidgetProvider.kick(app); // (re)start the per-minute clock alarms
         statusTicker.run();
         stage.setRunning(true);
+        for (Face f : faces) f.setRunning(true);
         if (groove != null) groove.start();
         react("happy", 1500); // a welcome (2.45)
         // The song changed while the screen was away: draw it again in the new light.
@@ -589,6 +590,7 @@ public class MainActivity extends Activity {
         resumed = false;
         ui.removeCallbacks(statusTicker);
         stage.setRunning(false);
+        for (Face f : faces) f.setRunning(false); // nothing ticks while Worldly is behind another app (2.62)
         if (groove != null) groove.stop();
         if (fee != null) {
             ui.removeCallbacks(saveFee);

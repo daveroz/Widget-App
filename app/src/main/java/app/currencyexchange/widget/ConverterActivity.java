@@ -72,6 +72,7 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        face.setRunning(true);
         groove.start();
         final Context app = getApplicationContext();
         new Thread(() -> {
@@ -86,6 +87,7 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        face.setRunning(false); // nothing ticks while Worldly is behind another app (2.62)
         groove.stop();
         Store.sp(this).edit().putString("convAmt", amount.getText().toString())
                 .putInt("convRow", row).putBoolean("convRev", reverse).apply();
