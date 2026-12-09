@@ -54,6 +54,9 @@ public class MainActivity extends Activity {
     private static final String[] TABS = {"Clocks", "Rates", "Widgets", "Status"};
     private static final int[] TAB_GLYPHS = {Glyph.CLOCK, Glyph.RATES, Glyph.WIDGETS, Glyph.STATUS};
     private static final String[] MODES = {"smooth", "second", "minute"};
+    /** One thread for redrawing the widgets, so the screen never waits on it (a switch's glint least of all). */
+    private static final java.util.concurrent.ExecutorService WIDGET_DRAWS =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
 
     private final ScrollView[] pages = new ScrollView[TABS.length];
     private final LinearLayout[] cols = new LinearLayout[TABS.length];
@@ -347,8 +350,7 @@ public class MainActivity extends Activity {
         Segmented skies = new Segmented(this, new String[]{"Animated", "Still"}, new int[]{Glyph.SPARKLE, Glyph.IMAGE},
                 Store.animateSkies(this) ? 0 : 1, i -> {
                     Store.setAnimateSkies(this, i == 0);
-                    WidgetProvider.updateAll(getApplicationContext());
-                    LiveService.ensure(getApplicationContext());
+                    redrawWidgets(WidgetProvider::updateAll);
                 });
         col.addView(skies, matchWrap(0));
         hint(col, "Animated: the stars twinkle, the clouds drift, the trees sway with the wind and now and then a plane "
@@ -520,8 +522,7 @@ public class MainActivity extends Activity {
         Segmented modes = new Segmented(this, new String[]{"Smooth", "Second", "Minute"},
                 new int[]{Glyph.WAVE, Glyph.STOPWATCH, Glyph.CLOCK}, mode, i -> {
                     Store.sp(this).edit().putString("sbbMode", MODES[i]).apply();
-                    SbbWidgetProvider.updateAll(getApplicationContext());
-                    LiveService.ensure(getApplicationContext());
+                    redrawWidgets(SbbWidgetProvider::updateAll);
                 });
         col.addView(modes, matchWrap(0));
         hint(col, "Smooth: the second hand runs a lap in 58.5 s and the minute hand swings like the real clock. Second: one "
@@ -620,12 +621,26 @@ public class MainActivity extends Activity {
      * Repaint every widget from the cache, then fetch fresh data in the background. {@code msg} shows on the pill
      * while it works (null: quietly).
      */
+    /**
+     * Redraws widgets ({@code which}, given the app's context) on {@link #WIDGET_DRAWS} and makes sure the live service
+     * runs, once a switch's glint has played ({@link Theme#whenStill}): drawn on the main thread, the widgets' pictures
+     * held the switch's motion up so its glint never showed.
+     */
+    private void redrawWidgets(java.util.function.Consumer<Context> which) {
+        final Context app = getApplicationContext();
+        Theme.whenStill(getWindow().getDecorView(), () -> {
+            WIDGET_DRAWS.execute(() -> which.accept(app));
+            LiveService.ensure(app);
+        });
+    }
+
     private void refreshNow(String msg) {
         final Context app = getApplicationContext();
-        WidgetProvider.updateAll(app);
-        SbbWidgetProvider.updateAll(app);
-        CalendarWidgetProvider.updateAll(app);
-        LiveService.ensure(app);
+        redrawWidgets(c -> {
+            WidgetProvider.updateAll(c);
+            SbbWidgetProvider.updateAll(c);
+            CalendarWidgetProvider.updateAll(c);
+        });
         if (msg != null) {
             busy++;
             pillWord.setText(msg);

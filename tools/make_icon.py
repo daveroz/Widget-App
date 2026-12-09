@@ -1,6 +1,6 @@
 """Worldly's app icon (3.0), in Nova's app icon family (Nova_Visuals' tools/app_icon.py, copied beside this file as
 tools/app_icon.py): on black, the "widgets" mark, three square tiles drawn in one light grey line and the fourth turned
-45 degrees and filled in clay, with the light's small bright point above it. Until 2.62 a widget in a crystal ball.
+45 degrees and filled in clay. Until 2.62 a widget in a crystal ball.
 
 Writes, from the repository root (needs numpy and Pillow):
   app/src/main/res/mipmap-*dpi/        the adaptive icon's layers and the legacy icons (png)
