@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The hairline between two world clocks: the icy white of every card's edge (2.06), faint, so the clocks read as
-     panes of one glass. -->
+<!-- The line between two world clocks: black, so each clock's sky reads as its own pane on the page (Nova; until 3.0
+     a faint icy white, as panes of one glass). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#3CE2EEFF" />
+    <solid android:color="#FF000000" />
 </shape>

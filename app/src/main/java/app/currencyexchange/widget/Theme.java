@@ -1,10 +1,10 @@
 package app.currencyexchange.widget;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -15,67 +15,117 @@ import android.graphics.drawable.StateListDrawable;
 import android.widget.TextView;
 
 /**
- * Worldly's visual language: OLED-black panels lit in the playing song's colour, with edges lit like light catching
- * them rather than solid borders, in the chosen {@link Look}. Structure (edges, rules, ticks, small labels) is in the
- * song's line colour ({@link Scene#line}); the key light (the song's colour, Worldly's own orange when nothing plays) is kept for what
- * matters right now: live values, today, and what's on, which is "lit" (a touch of the key on the black with a glowing
- * key edge). Small labels are spaced bold capitals. Type stays the original Carbon+ font from the KWGT preset. Used by
- * the settings screen, the converter and the widget renderer so they all feel like one family. Amber stays fixed
- * only where it means something: "needs attention" on the settings screen.
+ * Worldly's look: Nova, the driver display (see the Nova_Visuals repository). A black page; flat #111 cards, square,
+ * with #262626 hairlines between rows; greys from black to ink (#F2F2F2) and one warm accent, clay (#C18B68), for
+ * what's chosen and what's live; sage (#AAA58C) for "fine". Labels in spaced capitals and everything you read in
+ * sentence case; a switch after a car's mode selector ({@link Segmented}) and a black tab bar with a light that glides
+ * along its top line ({@link GlassBar}). No glass, no glow, no gradients: things read by 1 px lines. Type is Futura
+ * 100: Text Medium for reading, Bold for labels, titles and figures. Buttons and switches tick ({@link #feel}). The
+ * app's screens are drawn in clay; the Sound widget's lights keep the playing song's colour ({@link Ambience}).
+ * Until 3.0 the screens were OLED black lit in the song's colour, with glass edges.
  */
 final class Theme {
     private Theme() {}
 
-    // surfaces (darkest to lightest)
-    static final int BG = 0xFF000000;        // the room behind everything: black, all over (2.21)
-    static final int HEADER = 0xFF070A10;
-    static final int PANEL = 0xFF0B1220;
-    static final int SURFACE = 0xFF0D1422;
-    static final int SURFACE_HI = 0xFF131C2C;
-    static final int DEEP = 0xFF020306;
-    /** A card on the settings screen: nearly the panels' black, so the room behind barely shows. */
-    static final int CARD = 0xF5010203;
-    /** A well inside a card (inputs, pickers): a breath lighter than the card. */
-    static final int WELL = 0xFF06080C;
-    static final int NIGHT = 0xFF33405A;     // the night strip on the clocks
+    // the greys, black to ink
+    static final int BG = 0xFF000000;        // the page: black, all over
+    static final int SUNK = 0xFF0A0A0A;      // a well (an input)
+    /** A card: flat #111, square, no line round it. */
+    static final int CARD = 0xFF111111;
+    static final int PRESS = 0xFF181818;     // a card, row or button while pressed
+    static final int DIV = 0xFF262626;       // hairlines between rows
+    static final int EDGE = 0xFF333333;      // a button's or a well's line
+    static final int RING = 0xFF4D4D4D;      // a frame round a readout, a round button's ring
     // text
-    static final int TEXT = 0xFFEEF4F8;
-    static final int TEXT_SOFT = 0xFFC9D4DD;
-    static final int MUTED = 0xFF8FA0B3;
-    static final int DIM = 0xFF6F8091;
-    // the key light
-    static final int AMBER = 0xFFEB9438;
-    static final int AMBER_MID = 0xFFE08A33;
-    static final int AMBER_DEEP = 0xFFC97624;
-    /** The key a quarter of the way to white: labels and lines drawn in the light. */
-    static final int AMBER_LIGHT = 0xFFF0AE6A;
-    /** The key almost white: the hot core of a lamp. */
-    static final int LED = 0xFFFDF2E7;
-    static final int GREEN = 0xFF34D399;
+    static final int TEXT = 0xFFF2F2F2;      // ink: titles, values
+    static final int TEXT_SOFT = 0xFFB2B2B2; // soft: details
+    static final int MUTED = 0xFF8F8F8F;     // label: kickers, hints
+    static final int DIM = 0xFF737373;       // tick: the quietest text, axis ticks
+    /** Chosen and not chosen (the tab bar's: ink and label). */
+    static final int ON = Segmented.ON, OFF = Segmented.OFF;
+    /** Ink on lit things (the filled button, a lit tile): black. */
+    static final int INK = 0xFF000000;
+    // the accent and the signals: clay for what's chosen, live or needs a look, sage for "fine"
+    static final int CLAY = 0xFFC18B68;
+    static final int SAGE = 0xFFAAA58C;
+    /** "Needs a look": clay, always with words. */
+    static final int AMBER = CLAY;
+    /** "Fine": sage, always with words. */
+    static final int GREEN = SAGE;
+    /** A flag's place while it downloads: a step above a card. */
+    static final int SURFACE_HI = 0xFF1A1A1A;
+    /** The record's deepest black, under its grooves. */
+    static final int DEEP = SUNK;
 
-    /** The light the screens are drawn in: the playing song's colour, as on the widgets (Worldly's own orange when nothing plays). */
+    private static final Scene LIGHT = Scene.idle();
+
+    /** The one accent everything is drawn in: clay. */
     static Scene accent() {
-        return Ambience.scene();
+        return LIGHT;
     }
 
-    /** A hairline in the song's line colour, {@code strength} strong (0 to 1). */
+    /** The accent (#C18B68), for what's chosen, live or stands out from fair. */
+    static int key() {
+        return LIGHT.key;
+    }
+
+    /** A hairline between rows: #262626. */
+    static int hairline() {
+        return DIV;
+    }
+
+    /** A line in the greys (#B2B2B2), {@code strength} strong (0 to 1). */
     static int line(float strength) {
-        return Scene.alpha(accent().line, strength);
+        return Scene.alpha(LIGHT.line, strength);
+    }
+
+    // ---- haptics ----
+
+    /** A button, a row, a tab: a light tick. */
+    static final int TAP = 0;
+    /** A switch's choice moves (tap or swipe), not when the chosen one is tapped again. */
+    static final int SWITCH = 1;
+    /** Each repeat of a held stepper. */
+    static final int STEP = 2;
+
+    /**
+     * A light tick under the finger, as Nova's haptics: {@link #TAP}, {@link #SWITCH} or {@link #STEP}. It follows the
+     * phone's own touch-feedback setting, so someone who turned that off feels nothing.
+     */
+    static void feel(android.view.View v, int kind) {
+        if (v == null) return;
+        int k;
+        if (kind == SWITCH) k = android.os.Build.VERSION.SDK_INT >= 34 ? android.view.HapticFeedbackConstants.SEGMENT_TICK
+                : android.view.HapticFeedbackConstants.CONTEXT_CLICK;
+        else if (kind == STEP) k = android.os.Build.VERSION.SDK_INT >= 34 ? android.view.HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+                : android.view.HapticFeedbackConstants.CLOCK_TICK;
+        else k = android.view.HapticFeedbackConstants.CONTEXT_CLICK;
+        v.performHapticFeedback(k);
+    }
+
+    /** Every animation a touch starts has ended this long after the finger touched (ms). */
+    static final long SETTLED = 1200;
+    /** When the finger last touched the screen ({@code SystemClock.uptimeMillis}), set by the activity. */
+    static long touchedAt = -1;
+
+    /** Nova's ease: quick out of the gate, landing softly without a long tail (cubic-bezier(0.2, 0.8, 0.2, 1)). */
+    static android.animation.TimeInterpolator ease() {
+        return new android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
     }
 
     private static Typeface uiMedium, uiSemi, uiBold, monoMedium, monoSemi, monoBold;
 
     /**
-     * How large text is drawn for a given size. Every size was tuned for Carbon+, the font before Futura (1.85), whose
-     * capitals are 0.58 of its size; Futura's are 0.754, so sizes are scaled by this to keep the same capital height.
+     * How large text is drawn for a given size. Every size was tuned for Carbon+, the font before Futura, whose capitals
+     * are 0.58 of its size; Futura's are 0.754, so sizes are scaled by this to keep the same capital height.
      */
     static final float FONT_SCALE = 0.58f / 0.754f;
 
     private static synchronized void init(Context c) {
         if (uiMedium != null) return;
         Context app = c.getApplicationContext();
-        // Futura 100 everywhere: Text Medium (cut for small sizes) for text and numbers, Bold for titles and the big
-        // clock digits.
+        // Futura 100 everywhere: Text Medium (cut for small sizes) for text and numbers, Bold for titles, labels
+        // and the big clock digits.
         Typeface regular = load(app, "fonts/futura100-text-medium.otf", Typeface.create("sans-serif-medium", Typeface.NORMAL));
         Typeface bold = load(app, "fonts/futura100-bold.otf", Typeface.create("sans-serif", Typeface.BOLD));
         uiMedium = regular;
@@ -101,258 +151,114 @@ final class Theme {
     static Typeface monoSemi(Context c) { init(c); return monoSemi; }
     static Typeface monoBold(Context c) { init(c); return monoBold; }
 
-    // ---- drawable helpers for the settings screen ----
+    // ---- drawables ----
 
     static float dp(Context c, float v) { return v * c.getResources().getDisplayMetrics().density; }
 
-    /** Rounded box with an optional 1dp border (stroke = 0 for none). */
+    /** A line's width: 1 dp, never under one pixel. */
+    private static int line(Context c) {
+        return Math.max(1, Math.round(dp(c, 1)));
+    }
+
+    /**
+     * A plain box with an optional 1 dp line (stroke = 0 for none). Square, as everything in Nova; only a radius of 50 dp
+     * or more (a pill's) is kept.
+     */
     static GradientDrawable box(Context c, int fill, int stroke, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
-        g.setCornerRadius(dp(c, radiusDp));
-        if (stroke != 0) g.setStroke(Math.max(1, Math.round(dp(c, 1))), stroke);
+        g.setCornerRadius(radiusDp >= 50 ? dp(c, radiusDp) : 0);
+        if (stroke != 0) g.setStroke(line(c), stroke);
         return g;
     }
 
-    /**
-     * A card on the settings screen, after the glowing card reference: near black on the left, warming into the song's
-     * colour on the right, with a hairline edge that's light at the top left and fades round, and a faint sheen along
-     * its top.
-     */
+    /** A card: flat #111, square, no line round it (the radius is kept for the callers; Nova's corners are square). */
     static Drawable card(Context c, float radiusDp) {
-        return new Card(dp(c, radiusDp), dp(c, 1), CARD);
-    }
-
-    /** A card floating over anything (the converter): nearly opaque, so the numbers read over any wallpaper. */
-    static Drawable card(Context c, float radiusDp, int fill) {
-        return new Card(dp(c, radiusDp), dp(c, 1), fill);
+        return new Card(0, dp(c, 1), CARD);
     }
 
     /**
-     * A tile on the settings screen (2.20): a card ({@link #card}); {@code lifted}, the one that stands out in a row of
-     * them, as the reference's "Next service" tile, a lighter grey glass.
+     * A card floating over anything (the converter, a picker): #111 as opaque as {@code fill} is, so the numbers read
+     * over any wallpaper, and a 1 dp #333 line round it, as Nova's dialogs.
      */
-    static Drawable tile(Context c, float radiusDp, boolean lifted) {
-        Card k = new Card(dp(c, radiusDp), dp(c, 1), CARD);
-        k.lifted = lifted;
+    static Drawable card(Context c, float radiusDp, int fill) {
+        Card k = new Card(0, dp(c, 1), Scene.alpha(CARD, ((fill >>> 24) & 0xFF) / 255f));
+        k.edge(EDGE, line(c));
         return k;
     }
 
-    /** How strong the glass ring round the page's badge is along its length ({@link #glassEdge}). */
-    private static final float[] RING_RIM = {0.75f, 0.55f, 0.28f, 0.2f, 0.26f, 0.42f, 0.5f};
-
-    /** A ring of crystal round something round (2.20: the page's badge, as the car app's logo in its glass ring). */
-    static Drawable ring(Context c) {
-        return new GlassButton(0x00000000, 0, dp(c, 1.3f), Stage.ICE, RING_RIM, true);
-    }
-
-    private static final android.util.LruCache<Integer, Bitmap> BADGES = new android.util.LruCache<>(4);
-
     /**
-     * The icon's crystal ball for a page's head (2.20; the converter's too since 2.23; the globe in it is a widget since
-     * 2.60), {@code size} pixels: the icon's two layers (deep space and the ball), the ball drawn larger so it fills its
-     * ring as the car app's logo does, cut to a circle. Wear it with a {@link #ring}.
+     * A tile (a city's clock, a widget to add): a card ({@link #card}); {@code lifted}, the one that's chosen, with
+     * Nova's lit frame round it (1 dp #B2B2B2 over a breath of white).
      */
-    static Bitmap badge(Context c, int size) {
-        Bitmap hit = BADGES.get(size);
-        if (hit != null) return hit;
-        Bitmap sq = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(sq);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        Bitmap back = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher_background);
-        Bitmap globe = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher_foreground);
-        if (back != null) cv.drawBitmap(back, null, new RectF(0, 0, size, size), p);
-        float big = size * 1.42f, at = (size - big) / 2f;
-        if (globe != null) cv.drawBitmap(globe, null, new RectF(at, at, at + big, at + big), p);
-        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        p.setShader(new android.graphics.BitmapShader(sq, android.graphics.Shader.TileMode.CLAMP,
-                android.graphics.Shader.TileMode.CLAMP));
-        new Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, p);
-        BADGES.put(size, out);
-        return out;
+    static Drawable tile(Context c, float radiusDp, boolean lifted) {
+        Card k = new Card(0, dp(c, 1), lifted ? 0xFF161616 : CARD);
+        if (lifted) k.edge(TEXT_SOFT, line(c));
+        return k;
     }
 
-    /** An icon disc (2.23, as the app's Widgets tiles and the Calendar's "+"): dark glass, a faint icy line round it. */
-    static Drawable disc(Context c) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Scene.mix(0xFF1E222A, Stage.ICE, 0.07f), Scene.mix(0xFF1E222A, 0xFF000000, 0.14f)});
+    /** A ring round something round: 1 dp, #4D4D4D, nothing inside it. */
+    static Drawable ring(Context c) {
+        GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setStroke(Math.max(1, Math.round(dp(c, 0.8f))), Scene.alpha(Stage.ICE, 0.12f));
+        g.setColor(0);
+        g.setStroke(line(c), RING);
         return g;
     }
 
-    /** A pill (2.20): fully round ends, {@code fill}, and a faint line of light along its top when {@code edged}. */
+    /** A round button's face: black, a 1 dp #4D4D4D ring. */
+    static Drawable disc(Context c) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(BG);
+        g.setStroke(line(c), RING);
+        return g;
+    }
+
+    /** A pill (the floating action): round ends, {@code fill}, and a 1 dp #333 line round it when {@code edged}. */
     static GradientDrawable pill(Context c, int fill, boolean edged) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
         g.setCornerRadius(dp(c, 100));
-        if (edged) g.setStroke(Math.max(1, Math.round(dp(c, 0.8f))), Scene.alpha(Stage.ICE, 0.12f));
+        if (edged) g.setStroke(line(c), EDGE);
         return g;
     }
 
-    /**
-     * A well inside a card: inputs and pickers, a pane of the crystal's navy glass (2.06) with an icy hairline. The edge
-     * turns to the key when it's focused or pressed.
-     */
+    /** A small tag: round ends, a 1 dp #333 line, nothing inside (its words carry {@code colour}). */
+    static GradientDrawable tag(Context c, int colour) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0);
+        g.setCornerRadius(dp(c, 100));
+        g.setStroke(line(c), EDGE);
+        return g;
+    }
+
+    /** A well inside a card (inputs): sunk #0A0A0A, a #333 line that turns clay while typing. Square. */
     static GradientDrawable well(Context c, float radiusDp, boolean active) {
-        Scene s = accent();
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, active
-                ? new int[]{Scene.alpha(s.key, 0.18f), Scene.alpha(s.key, 0.1f)}
-                : new int[]{0xFF111520, 0xFF080A10});
-        g.setCornerRadius(dp(c, radiusDp));
-        g.setStroke(Math.max(1, Math.round(dp(c, 1))), active ? Scene.alpha(s.key, 0.6f) : Scene.alpha(Stage.ICE, 0.16f));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(SUNK);
+        g.setCornerRadius(0);
+        g.setStroke(line(c), active ? CLAY : EDGE);
         return g;
     }
 
-    /** A card picture ({@link #card}), drawn once whenever its size changes, in the light it was made in. */
+    /** A card ({@link #card}): a flat fill in its shape, and a line round it when it has one. */
     static final class Card extends Drawable {
-        private final float radius, px;
-        private final int fill;
-        /** The tile that stands out in a row (2.20): a lighter grey glass. */
-        boolean lifted;
-        private final Scene scene = accent();
-        private Bitmap picture;
+        private final float radius;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint();
+        private final RectF box = new RectF();
 
         Card(float radius, float px, int fill) {
             this.radius = radius;
-            this.px = px;
-            this.fill = fill;
+            paint.setColor(fill);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setColor(0);
         }
 
-        @Override
-        protected void onBoundsChange(Rect b) {
-            picture = null;
-        }
-
-        @Override
-        public void draw(Canvas canvas) {
-            Rect b = getBounds();
-            if (b.width() <= 0 || b.height() <= 0) return;
-            if (picture == null) {
-                picture = Bitmap.createBitmap(b.width(), b.height(), Bitmap.Config.ARGB_8888);
-                Canvas c = new Canvas(picture);
-                float r = Math.min(radius, b.height() / 2f), opacity = ((fill >>> 24) & 0xFF) / 255f;
-                RectF box = new RectF(0, 0, b.width(), b.height());
-                Stage.fill(c, box, Stage.round(r), scene, opacity, px, 0f, null); // the same card as the widgets'
-                if (lifted) {
-                    Paint lift = new Paint(Paint.DITHER_FLAG);
-                    lift.setShader(new android.graphics.LinearGradient(0, 0, 0, b.height(), Scene.alpha(0xFFA8B4C4, 0.13f),
-                            Scene.alpha(0xFFA8B4C4, 0.09f), android.graphics.Shader.TileMode.CLAMP));
-                    c.drawRect(box, lift);
-                }
-                c.restore();
-                Stage.rim(c, box, Stage.round(r), px);
-            }
-            canvas.drawBitmap(picture, b.left, b.top, null);
-        }
-
-        @Override public void setAlpha(int alpha) { }
-        @Override public void setColorFilter(ColorFilter cf) { }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-    }
-
-    /**
-     * Something that's on, or the main action, after the Justice store's buttons (without their glow): solid, in the
-     * light's main colour ({@link #litFill}), with a glass rim paler than it ({@link #glassEdge}); its text near black
-     * on a bright colour, white on a deep one. The same size and corners as everything else, on or off.
-     */
-    static Drawable lit(Context c, float radiusDp, boolean pressed) {
-        Scene s = accent();
-        int fill = litFill(s);
-        return new GlassButton(pressed ? Scene.mix(fill, 0xFF000000, 0.14f) : fill, dp(c, radiusDp), dp(c, 1.2f),
-                litEdge(s), LIT_RIM, false);
-    }
-
-    /** A lit button's rim colour: its fill paled further toward a warm white, so the rim reads as light on it. */
-    static int litEdge(Scene s) {
-        return Scene.mix(litFill(s), 0xFFFFF8EE, 0.6f);
-    }
-
-    /** A dark button's fill: the crystal logo's deep navy glass (2.06), with a breath of the song's colour. */
-    static int darkFill(Scene s) {
-        return Scene.mix(0xFF141823, s.key, 0.04f);
-    }
-
-    /** A dark button's rim colour: the crystal's icy white (2.06), a touch of the song's line colour in it. */
-    static int darkEdge(Scene s) {
-        return Scene.mix(Stage.ICE, s.line, 0.1f);
-    }
-
-    /**
-     * A round button drawn straight onto a canvas (the widgets' buttons): a solid {@code fill} at (cx, cy), radius
-     * {@code r}, with a glass rim {@code stroke} wide ({@link #glassEdge}) in {@code edge}, {@code rim} strong.
-     */
-    static void glassCircle(Canvas c, float cx, float cy, float r, float stroke, int fill, int edge, float[] rim) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        RectF box = new RectF(cx - r, cy - r, cx + r, cy + r);
-        p.setShader(crystal(box, fill));
-        c.drawCircle(cx, cy, r, p);
-        float in = stroke / 2;
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(stroke);
-        p.setShader(glassEdge(box, edge, rim));
-        c.drawCircle(cx, cy, r - in, p);
-        // the bevel's inner line, fainter (2.06, as the crystal logo's)
-        p.setStrokeWidth(Math.max(1f, stroke * 0.6f));
-        p.setShader(glassEdge(box, edge, scaled(rim, 0.35f)));
-        c.drawCircle(cx, cy, r - stroke * 2.2f, p);
-    }
-
-    /**
-     * A button's fill as crystal (2.06): its colour a touch lighter towards the top left, where the light is, and a touch
-     * deeper towards the bottom right, across {@code box}.
-     */
-    static android.graphics.Shader crystal(RectF box, int fill) {
-        return new android.graphics.LinearGradient(box.left, box.top, box.right, box.bottom,
-                Scene.mix(fill, Stage.ICE, 0.07f), Scene.mix(fill, 0xFF000000, 0.14f), android.graphics.Shader.TileMode.CLAMP);
-    }
-
-    private static float[] scaled(float[] a, float k) {
-        float[] out = new float[a.length];
-        for (int i = 0; i < a.length; i++) out[i] = a[i] * k;
-        return out;
-    }
-
-    /**
-     * How strong a glass rim is along its length ({@link #glassEdge}): a dark button's, measured off the Justice store's
-     * "Shop all" button (white over its near black), and a lit button's, fuller.
-     */
-    static final float[] DARK_RIM = {0.27f, 0.2f, 0.06f, 0.03f, 0.06f, 0.13f, 0.15f};
-    static final float[] LIT_RIM = {0.8f, 0.66f, 0.36f, 0.28f, 0.34f, 0.5f, 0.56f};
-    /** Where along the rim each strength is, from its top left (0) round to its bottom right (1). */
-    private static final float[] RIM_AT = {0f, 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 1f};
-
-    /**
-     * A glass rim's colour along its length, after the Justice store's buttons: not a flat border but light caught by the
-     * glass's edge, brightest at the top left, fading almost to nothing across the top middle and the bottom left, and
-     * coming back, softer, at the bottom right where the light reflects inside the glass. A gradient at 45° across
-     * {@code box} (the way CSS draws "135deg"), in {@code colour}, {@code alphas} strong at {@link #RIM_AT}.
-     */
-    static android.graphics.Shader glassEdge(RectF box, int colour, float[] alphas) {
-        float cx = box.centerX(), cy = box.centerY(), q = (box.width() + box.height()) / 4f;
-        int[] colours = new int[alphas.length];
-        // one colour all round: the bottom right's light the same as the top left's (2.10)
-        for (int i = 0; i < alphas.length; i++) colours[i] = Scene.alpha(colour, alphas[i]);
-        return new android.graphics.LinearGradient(cx - q, cy - q, cx + q, cy + q, colours, RIM_AT,
-                android.graphics.Shader.TileMode.CLAMP);
-    }
-
-    /** A button: a solid fill in its rounded shape (or round), with a glass rim ({@link #glassEdge}). */
-    private static final class GlassButton extends Drawable {
-        private final int fill, edge;
-        private final float radius, stroke;
-        private final float[] rim;
-        private final boolean round;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        private final RectF box = new RectF();
-
-        GlassButton(int fill, float radius, float stroke, int edge, float[] rim, boolean round) {
-            this.fill = fill;
-            this.radius = radius;
-            this.stroke = Math.max(1f, stroke);
-            this.edge = edge;
-            this.rim = rim;
-            this.round = round;
+        /** A line round it: {@code colour}, {@code width} pixels, inside its edge. */
+        void edge(int colour, float width) {
+            stroke.setColor(colour);
+            stroke.setStrokeWidth(width);
         }
 
         @Override
@@ -360,88 +266,121 @@ final class Theme {
             Rect b = getBounds();
             if (b.width() <= 0 || b.height() <= 0) return;
             box.set(b);
-            float r = round ? Math.min(b.width(), b.height()) / 2f : Math.min(radius, b.height() / 2f);
-            if ((fill >>> 24) != 0) { // a ring (2.20) has no fill: only its rim over what's under it
-                paint.setStyle(Paint.Style.FILL);
-                paint.setShader(crystal(box, fill));
-                canvas.drawRoundRect(box, r, r, paint);
+            float r = Math.min(radius, b.height() / 2f);
+            if (r <= 0) canvas.drawRect(box, paint);
+            else canvas.drawRoundRect(box, r, r, paint);
+            if ((stroke.getColor() >>> 24) != 0) {
+                float in = stroke.getStrokeWidth() / 2f;
+                box.inset(in, in);
+                canvas.drawRect(box, stroke);
             }
-            float in = stroke / 2;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(stroke);
-            paint.setShader(glassEdge(box, edge, rim));
-            box.inset(in, in);
-            canvas.drawRoundRect(box, r - in, r - in, paint);
-            // the bevel's inner line, fainter
-            float deep = stroke * 1.8f;
-            paint.setStrokeWidth(Math.max(1f, stroke * 0.6f));
-            paint.setShader(glassEdge(box, edge, scaled(rim, 0.35f)));
-            box.inset(deep, deep);
-            canvas.drawRoundRect(box, Math.max(0, r - in - deep), Math.max(0, r - in - deep), paint);
-            paint.setShader(null);
         }
 
         @Override
         public void getOutline(android.graphics.Outline outline) {
-            Rect b = getBounds();
-            float r = round ? Math.min(b.width(), b.height()) / 2f : Math.min(radius, b.height() / 2f);
-            outline.setRoundRect(b, r);
+            outline.setRect(getBounds());
         }
 
-        @Override public void setAlpha(int alpha) { }
-        @Override public void setColorFilter(ColorFilter cf) { }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** A lit button's fill: the light's main colour, the middle one of its three ({@link Scene#key}). */
+    /**
+     * The screen's main action, or something that's on: filled in ink (#F2F2F2) with black words; pressed, soft
+     * (#B2B2B2). Square.
+     */
+    static Drawable lit(Context c, float radiusDp, boolean pressed) {
+        int fill = pressed ? TEXT_SOFT : TEXT;
+        return box(c, fill, fill, 0);
+    }
+
+    /** A quiet button's fill: none (black under it); pressed, #181818. */
+    static int darkFill() {
+        return BG;
+    }
+
+    /** A quiet button's line: #333. */
+    static int darkEdge() {
+        return EDGE;
+    }
+
+    /** A round quiet button's fill on a widget (the Sound widget's skips): black, whatever plays. */
+    static int darkFill(Scene s) {
+        return BG;
+    }
+
+    /** A round quiet button's ring on a widget: 1 px #4D4D4D, as Nova's round buttons. */
+    static int darkEdge(Scene s) {
+        return RING;
+    }
+
+    /** A lit button's fill (the Sound widget's play): ink, whatever plays; the song's colour stays in its lights. */
     static int litFill(Scene s) {
-        return s.key;
+        return TEXT;
     }
 
-    /** Text on a lit button ({@link #lit}): near black on a bright colour, white on a deep one ({@link #onLit(int)}). */
-    static int onLit() {
-        return onLit(litFill(accent()));
+    /** A lit button's line: its own ink, so it reads as one solid disc. */
+    static int litEdge(Scene s) {
+        return TEXT;
     }
 
-    /**
-     * Text or a symbol on something solid in {@code colour}: white on a deep colour (violet, crimson), near black on a
-     * bright one (amber, teal, green), where white would barely read.
-     */
+    /** Text or a symbol on something solid in {@code colour}: black on a light one, ink on a dark one. */
     static int onLit(int colour) {
-        return Scene.luminance(colour) > 0.3f ? 0xFF0B0A12 : 0xFFFFFFFF;
+        return Scene.luminance(colour) > 0.3f ? INK : TEXT;
     }
 
     /**
-     * A button that's off, or a quieter action, after the Justice store's dark buttons: near black (a breath of the
-     * song's colour) with a glass rim ({@link #glassEdge}) in a warm white.
+     * A round button drawn straight onto a canvas (the widgets' buttons): a flat {@code fill} at (cx, cy), radius
+     * {@code r}, and a ring {@code stroke} wide in {@code edge} round it (the {@code rim} strengths are kept for the
+     * callers: Nova's rings are even all round).
      */
+    static void glassCircle(Canvas c, float cx, float cy, float r, float stroke, int fill, int edge, float[] rim) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if ((fill >>> 24) != 0) {
+            p.setColor(fill);
+            c.drawCircle(cx, cy, r, p);
+        }
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1f, stroke));
+        p.setColor(edge);
+        c.drawCircle(cx, cy, r - p.getStrokeWidth() / 2f, p);
+    }
+
+    /** A button's fill, flat (Nova has no gradients): {@code fill} all over {@code box}. */
+    static android.graphics.Shader crystal(RectF box, int fill) {
+        return new android.graphics.LinearGradient(box.left, box.top, box.right, box.bottom, fill, fill,
+                android.graphics.Shader.TileMode.CLAMP);
+    }
+
+    /** Kept for the callers: lines are even all round in Nova, so these only say the line is there. */
+    static final float[] DARK_RIM = {1f, 1f, 1f, 1f, 1f, 1f, 1f};
+    static final float[] LIT_RIM = DARK_RIM;
+
+    /** A line's colour along its length: in Nova an even 1 px line in {@code colour}, as strong as the strongest of {@code alphas}. */
+    static android.graphics.Shader glassEdge(RectF box, int colour, float[] alphas) {
+        float a = 0;
+        for (float x : alphas) a = Math.max(a, x);
+        int c = Scene.alpha(colour, Math.min(1f, a));
+        return new android.graphics.LinearGradient(box.left, box.top, box.right, box.bottom, c, c,
+                android.graphics.Shader.TileMode.CLAMP);
+    }
+
+    /** A quiet button, or one that's off: black with a 1 dp #333 line; pressed, #181818. Square. */
     static Drawable dark(Context c, float radiusDp, boolean pressed) {
-        return darkButton(c, radiusDp, pressed, false);
+        return box(c, pressed ? PRESS : darkFill(), darkEdge(), 0);
     }
 
-    /** A round icon button in the app (the converter's swap): a dark button ({@link #dark}), round. */
+    /** A round icon button (the converter's swap): black, or #181818 pressed, in a 1 dp #4D4D4D ring. */
     static Drawable iconButton(Context c, boolean pressed) {
-        return darkButton(c, 0, pressed, true);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(pressed ? PRESS : BG);
+        g.setStroke(line(c), RING);
+        return g;
     }
 
-    private static Drawable darkButton(Context c, float radiusDp, boolean pressed, boolean round) {
-        Scene s = accent();
-        int fill = darkFill(s);
-        return new GlassButton(pressed ? Scene.mix(fill, 0xFFFFFFFF, 0.06f) : fill, dp(c, radiusDp), dp(c, 1.2f),
-                darkEdge(s), DARK_RIM, round);
-    }
-
-    /** An icon button's dark fill: the song's colour, deep and dark. */
-    static int iconFill(Scene s) {
-        return Scene.mix(s.key, 0xFF0B0A12, 0.8f);
-    }
-
-    /** An icon button's glyph: the song's colour, pale. */
-    static int iconGlyph(Scene s) {
-        return Scene.mix(s.key, 0xFFFFFFFF, 0.72f);
-    }
-
-    /** A TextView with the subtle colour fringe all text has (see {@link Lens#text}), never a glow. */
+    /** A TextView in Futura, its size set for it ({@link #FONT_SCALE}). No fringe, no glow. */
     static class FringeText extends TextView {
         /** Sizes as tuned for Carbon+, drawn at the same capital height in Futura ({@link #FONT_SCALE}). */
         @Override
@@ -460,32 +399,20 @@ final class Theme {
         }
     }
 
-    /**
-     * Big numbers (2.20), as the reference's "89" and "54,320": polished metal, white at the top of the figures
-     * turning to a cool silver at their foot. No fringe, no glow.
-     */
+    /** Figures: plain ink, tabular, never letter-spaced (the name is from when they were polished silver). */
     static class Chrome extends TextView {
         Chrome(Context c) {
             super(c);
+            setFontFeatureSettings("tnum");
         }
 
         @Override
         public void setTextSize(int unit, float size) {
             super.setTextSize(unit, size * FONT_SCALE);
         }
-
-        @Override
-        protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            super.onLayout(changed, l, t, r, b);
-            Paint.FontMetrics fm = getPaint().getFontMetrics();
-            float base = getBaseline(), top = base + fm.ascent * 0.78f;
-            getPaint().setShader(new android.graphics.LinearGradient(0, top, 0, base,
-                    new int[]{0xFFFFFFFF, 0xFFE6EAF0, 0xFFA3ACB8}, new float[]{0f, 0.42f, 1f},
-                    android.graphics.Shader.TileMode.CLAMP));
-        }
     }
 
-    /** An input with the subtle colour fringe all text has, as {@link FringeText}. */
+    /** An input in Futura, as {@link FringeText}. */
     static class FringeEdit extends android.widget.EditText {
         @Override
         public void setTextSize(int unit, float size) {
@@ -503,18 +430,21 @@ final class Theme {
         }
     }
 
-    /** Small label: bold capitals, spaced out, like markings on a piece of equipment. */
+    /** Small label (a kicker): capitals, 12, spaced +0.08em, as Nova's labels. */
     static void label(Context c, TextView t) {
         t.setAllCaps(true);
-        t.setTypeface(uiBold(c));
-        t.setTextSize(11);
-        t.setLetterSpacing(0.22f);
+        t.setTypeface(uiMedium(c));
+        t.setTextSize(12);
+        t.setLetterSpacing(0.08f);
     }
 
-    /** A card's title (WORLD CLOCKS, CONVERTER...): a label ({@link #label}), a little bigger than the others. */
+    /** A card's title: a section heading, 13, Bold, soft, spaced +0.1em. */
     static void cardTitle(Context c, TextView t) {
-        label(c, t);
-        t.setTextSize(14f);
+        t.setAllCaps(true);
+        t.setTypeface(uiBold(c));
+        t.setTextSize(13 / FONT_SCALE);
+        t.setLetterSpacing(0.1f);
+        t.setTextColor(TEXT_SOFT);
     }
 
     static StateListDrawable pressable(Drawable normal, Drawable pressed) {
@@ -522,5 +452,74 @@ final class Theme {
         s.addState(new int[]{android.R.attr.state_pressed}, pressed);
         s.addState(new int[]{}, normal);
         return s;
+    }
+
+    /**
+     * A 1 dp frame that traces itself in, as the display's start-up: the line runs round from the top left, clockwise,
+     * in {@code ms}, starting {@code delayMs} after it was made, in {@code colour}, over {@code fill} (0 for none).
+     * Square. Made just after a touch, it's squeezed to end by {@link #SETTLED} after that touch, however long the
+     * screen took to build.
+     */
+    static final class Frame extends Drawable {
+        private final Paint fill = new Paint(), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float width;
+        private final long born = android.os.SystemClock.uptimeMillis();
+        private final long start, end;
+        private final android.animation.TimeInterpolator ease = ease();
+        private final Path path = new Path(), part = new Path();
+        private final android.graphics.PathMeasure measure = new android.graphics.PathMeasure();
+
+        Frame(Context c, int colour, int fillColour, long delayMs, long ms) {
+            width = line(c);
+            fill.setColor(fillColour);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(width);
+            stroke.setStrokeCap(Paint.Cap.SQUARE);
+            stroke.setStrokeJoin(Paint.Join.MITER);
+            stroke.setColor(colour);
+            long delay = Math.max(0, delayMs), length = Math.max(1, ms);
+            long limit = touchedAt + SETTLED - 50, left = limit - born;
+            if (touchedAt >= 0 && born - touchedAt < SETTLED && delay + length > left) { // squeeze it into what's left
+                float k = Math.max(240f, left) / (delay + length);
+                delay = Math.round(delay * k);
+                length = Math.max(1, Math.round(length * k));
+            }
+            start = born + delay;
+            end = start + length;
+        }
+
+        @Override
+        protected void onBoundsChange(Rect b) {
+            float in = width / 2f;
+            path.rewind();
+            path.moveTo(b.left + in, b.top + in);
+            path.lineTo(b.right - in, b.top + in);
+            path.lineTo(b.right - in, b.bottom - in);
+            path.lineTo(b.left + in, b.bottom - in);
+            path.close();
+            measure.setPath(path, true);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (b.width() <= 0 || b.height() <= 0) return;
+            if ((fill.getColor() >>> 24) != 0) canvas.drawRect(b, fill);
+            float t = (android.os.SystemClock.uptimeMillis() - start) / (float) (end - start);
+            if (t >= 1f) {
+                canvas.drawPath(path, stroke);
+                return;
+            }
+            if (t > 0f) {
+                part.rewind();
+                measure.getSegment(0, measure.getLength() * ease.getInterpolation(t), part, true);
+                canvas.drawPath(part, stroke);
+            }
+            invalidateSelf();
+        }
+
+        @Override public void setAlpha(int alpha) { stroke.setAlpha(alpha); fill.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) { stroke.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 }

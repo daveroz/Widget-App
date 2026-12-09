@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- corner radius of every card (matches the launcher's widget corner) -->
-    <dimen name="widget_radius">28dp</dimen>
+    <!-- corner radius of every card: square, as Nova's widgets (the launcher rounds them where it must) -->
+    <dimen name="widget_radius">0dp</dimen>
     <!-- radius just inside a card's 1dp border, so inner pieces follow the border exactly -->
-    <dimen name="widget_radius_inner">27dp</dimen>
+    <dimen name="widget_radius_inner">0dp</dimen>
 </resources>
