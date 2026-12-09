@@ -108,6 +108,24 @@ final class Theme {
     /** When the finger last touched the screen ({@code SystemClock.uptimeMillis}), set by the activity. */
     static long touchedAt = -1;
 
+    /**
+     * When the motion a control started (a switch's frame sliding, its glint) will be through ({@code
+     * SystemClock.uptimeMillis}). Animators run on the main thread, so a screen built or redrawn while they run stops
+     * them in their tracks: work like that waits for this ({@link #whenStill}).
+     */
+    static long stillAt;
+
+    /**
+     * Runs {@code r} once the motion a control started has played ({@link #stillAt}), at once if nothing is moving. For
+     * work that blocks the main thread for a while (a page built afresh, the widgets redrawn), so a switch's glint is
+     * seen whole, as it is on the web where it runs off the main thread.
+     */
+    static void whenStill(android.view.View v, Runnable r) {
+        long wait = stillAt - android.os.SystemClock.uptimeMillis();
+        if (wait <= 0) r.run();
+        else v.postDelayed(r, wait);
+    }
+
     /** Nova's ease: quick out of the gate, landing softly without a long tail (cubic-bezier(0.2, 0.8, 0.2, 1)). */
     static android.animation.TimeInterpolator ease() {
         return new android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f);

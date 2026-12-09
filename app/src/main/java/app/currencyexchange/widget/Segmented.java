@@ -28,6 +28,7 @@ final class Segmented extends LinearLayout {
     private static final int CLAY = 0xFFC18B68, LINE = 0xFF333333, FRAME = 0xFFB2B2B2, LIT = 0x0FFFFFFF;
     /** The cells' greys, black to grey: two cells, three cells. */
     private static final int[] TWO = {0xFF141414, 0xFF1F1F1F}, THREE = {0xFF121212, 0xFF1A1A1A, 0xFF232323};
+    /** The frame's slide and the glint, as on the web (ms). */
     private static final long SLIDE = 460, GLINT = 760;
 
     private final float px;
@@ -110,9 +111,15 @@ final class Segmented extends LinearLayout {
         }
     }
 
-    /** Picks option {@code index}, the frame sliding over to it with a glint (or jumping, without {@code animate}). */
+    /**
+     * Picks option {@code index}, the frame sliding over to it with a glint (or jumping, without {@code animate}).
+     * Tapping the chosen one again runs the glint alone, as on the web, with no tick and nothing picked.
+     */
     void select(int index, boolean animate) {
-        if (index == selected && animate) return;
+        if (index == selected && animate) {
+            if (isAttachedToWindow()) shine();
+            return;
+        }
         int from = selected;
         selected = index;
         if (slide != null) slide.cancel();
@@ -127,22 +134,7 @@ final class Segmented extends LinearLayout {
                 invalidate();
             });
             slide.start();
-            if (shine != null) shine.cancel();
-            shine = ValueAnimator.ofFloat(0f, 1f);
-            shine.setDuration(GLINT);
-            shine.setInterpolator(new android.view.animation.LinearInterpolator());
-            shine.addUpdateListener(a -> {
-                glint = (float) a.getAnimatedValue();
-                invalidate();
-            });
-            shine.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(android.animation.Animator a) {
-                    glint = -1;
-                    invalidate();
-                }
-            });
-            shine.start();
+            shine();
         } else {
             at = index;
             paintLabels();
@@ -152,6 +144,31 @@ final class Segmented extends LinearLayout {
     }
 
     int selected() { return selected; }
+
+    /**
+     * The glint: a band of light running left to right through the lit frame as it fades, on Nova's ease, so it
+     * crosses quickly and bright and fades out as the frame lands (the trip planner's, to the frame). Work that would
+     * stall the main thread meanwhile waits for it ({@link Theme#whenStill}).
+     */
+    private void shine() {
+        if (shine != null) shine.cancel();
+        Theme.stillAt = Math.max(Theme.stillAt, android.os.SystemClock.uptimeMillis() + SLIDE);
+        shine = ValueAnimator.ofFloat(0f, 1f);
+        shine.setDuration(GLINT);
+        shine.setInterpolator(Theme.ease());
+        shine.addUpdateListener(a -> {
+            glint = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        shine.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                glint = -1;
+                invalidate();
+            }
+        });
+        shine.start();
+    }
 
     /** The words and icons: clay and Bold under the frame, #8F8F8F elsewhere, blending as it passes. */
     private void paintLabels() {
@@ -219,19 +236,28 @@ final class Segmented extends LinearLayout {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(LIT);
         canvas.drawRect(pill, paint);
-        if (glint >= 0) { // a light running through it, left to right, fading
-            float gw = pill.width() * 0.45f, x = pill.left - gw + glint * pill.width() * 1.44f;
-            canvas.save();
-            canvas.clipRect(pill);
-            paint.setShader(new LinearGradient(x, 0, x + gw, 0, new int[]{0x00FFFFFF,
-                    Scene.alpha(0xFFFFFFFF, 0.32f * (1 - glint)), 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
-            canvas.drawRect(x, pill.top, x + gw, pill.bottom, paint);
-            paint.setShader(null);
-            canvas.restore();
-        }
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(FRAME);
         canvas.drawRect(pill.left + in, pill.top + in, pill.right - in, pill.bottom - in, paint);
         paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** The glint goes over the words, as on the web, inside the frame's line. */
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (glint < 0 || pill.isEmpty()) return;
+        // a band 45% of the frame wide, from just left of it to just past its right side, white at 32% fading to 0
+        float line = Math.max(1f, Math.round(px));
+        float inner = pill.width() - 2 * line, gw = inner * 0.45f;
+        float x = pill.left + line - gw + glint * inner * 1.44f;
+        canvas.save();
+        canvas.clipRect(pill.left + line, pill.top + line, pill.right - line, pill.bottom - line);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new LinearGradient(x, 0, x + gw, 0, new int[]{0x00FFFFFF,
+                Scene.alpha(0xFFFFFFFF, 0.32f * (1 - glint)), 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+        canvas.drawRect(x, pill.top, x + gw, pill.bottom, paint);
+        paint.setShader(null);
+        canvas.restore();
     }
 }
