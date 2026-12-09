@@ -249,8 +249,8 @@ final class TextBmp {
     }
 
     /**
-     * As {@link #ink}, in polished silver (2.23), as the app's big figures ({@link Theme.Chrome}): white at the top of
-     * the figures turning to a cool silver at their foot.
+     * As {@link #ink}, as the app's big figures ({@link Theme.Chrome}): plain ink (#F2F2F2), a touch tighter, as Nova's
+     * figures (polished silver from 2.23 to 2.62).
      */
     static Bitmap chrome(Typeface tf, float px, String s) {
         if (s == null || s.isEmpty()) s = " ";
@@ -260,11 +260,11 @@ final class TextBmp {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         p.setTypeface(tf);
         p.setTextSize(px);
+        p.setLetterSpacing(-0.02f);
         android.graphics.Rect r = new android.graphics.Rect();
         p.getTextBounds(s, 0, s.length(), r);
         int h = Math.max(2, r.height());
-        p.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[]{0xFFFFFFFF, 0xFFE6EAF0, 0xFFA3ACB8},
-                new float[]{0f, 0.42f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        p.setColor(Theme.TEXT);
         Bitmap b = Bitmap.createBitmap(Math.max(2, r.width() + 2), h, Bitmap.Config.ARGB_8888);
         new Canvas(b).drawText(s, 1 - r.left, -r.top, p);
         CACHE.put(key, b);

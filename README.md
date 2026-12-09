@@ -5,7 +5,7 @@ keys and no accounts. Install the APK, add the widget, done.
 
 ## Icon
 
-Since 2.60 a widget in a crystal ball, on deep space: the "widgets" mark in Nova's materials, three rounded tiles cut in clear glass and the fourth turned 45° and lit solid in the ice light, which spills onto the tiles beside it. The ball is transparent bevelled crystal with an icy glint and an anamorphic streak at its top left, a warm glint with halation at its bottom right, haze and film grain. It's an adaptive icon with a themed monochrome layer (the ball's rim, the three tiles in outline, the lit one solid). `tools/make_icon.py` draws all of it. From 2.05 to 2.59 the ball held a globe instead.
+Since 3.0 Worldly's mark in the Nova app icon family: on black, the "widgets" mark, three square tiles drawn in one light grey line and the fourth turned 45° and filled in clay, with the light's small bright point above it. It's an adaptive icon with a themed monochrome layer. `tools/make_icon.py` draws all of it with Nova_Visuals' `tools/app_icon.py` (a copy sits beside it). From 2.05 to 2.62 it was a crystal ball on deep space, holding a globe and later a widget.
 
 ## Get the APK
 The newest build is always at
@@ -38,68 +38,36 @@ the widgets and settings, so add them again afterwards.
 4. Under **Widgets**, tap one to add it to your home screen.
 The **Status** tab shows what worked and what failed (cities, market rate, Visa, weather, clock updates).
 
-### The app (since 2.20)
-Four tabs (five in 2.20; Home went in 2.22), after the segmented control, tab bar and car app references, in the dark:
-- **Tab bar**: frosted glass across the bottom (the pages blur through it, `GlassBar` docked), each tab a line icon
-  over its name (`Glyph`); the open tab's icon filled and white, the others slate. A light **Refresh** pill floats
-  just above it, as the reference's Map button; it shows what it's doing while it works.
-- **Pages** open as the car app's screen: the crystal globe in a glass ring, the page's name in big white letters and
-  a grey line under it. **Clocks** (the first): the four cities as tiles with their day, UTC offset and time, and the
-  skies' motion. **Rates**: your currencies as lines with their flags and rates, how many rows the
-  widget shows, what they convert to, your bank's fee (kept as you type). **Widgets**: a tile for each widget (tap to
-  add it), and the SBB clock's motion. **Status**: access (each with an Allow pill until it's allowed) and live data.
-- **Capitals where they label or act** (2.23): page titles, the small headings over each group, buttons (REFRESH,
-  ALLOW, the segmented choices), the tab names and the widget tiles' names are spaced capitals, as the
-  widgets' labels; what you read (descriptions, list lines, notes) stays in sentence case. The clocks keep their day
-  and city as written ("Wednesday", "Mexico City"), on the widget and on the clock tiles (2.24).
-- **The converter** (tap a currency row; since 2.23 in the app's design): the crystal globe and CONVERTER with the
-  rate under it, the currencies as a segmented control with their flags, the amount in a well lit while typing (since
-  2.26 with a comma between each group of three digits as you type: "1,250,000"; since 2.27 without closing the
-  converter as the first comma goes in, and a typed comma counts as the decimal point), the
-  swap as a glass icon disc, and MARKET and Visa as lines of a list card, their figures in polished silver.
-- **Eyes that react** (2.45 a face from the user's emoji pack; 2.47 drawn robot eyes; since 2.48 the user's reference
-  sheets of a desk robot's eyes, `Face`): at the top of every page and of the converter, where the crystal globe was, a
-  pair of eyes on its glass disc in the Rates widget's mood-icon white (since 2.49 as big against the disc as the Rates
-  widget's mood eyes against their ring, the open eyes about 68% of it across, and three quarters as far up or down as the
-  robot holds them). Each of the sheets' 21 expressions (neutral,
-  worried, sad looking up and looking down, focused, glee, happy, suspicious, annoyed, frustrated, unimpressed, squint,
-  angry, furious, scared, awe, surprised, skeptical, sleepy, the blink low and high) is its two eyes traced from the
-  pictures as outlines, to a fraction of a pixel (`tools/eyes/eyes.py`, into `assets/eyes.bin`: 64 points round each
-  eye, from its leftmost point clockwise, in the robot's head widths so the two sheets' sizes agree; the sheets
-  themselves, others' photos, aren't in the repository), so every size, slant, rounded corner, dome and bowl and where
-  the eyes sit are the sheets' own; a wink (the happy left eye, the neutral right one) and asleep (the low blink's line)
-  are made from them; since 2.50 the neutral right eye is the left one's mirror image (on the sheet it's a little taller); since 2.51 surprised's and
-  awe's eyes are each 8% wider than a neutral eye (on the sheet about 30%, too big for the face: the pair 81% of the
-  circle across, now 72%, neutral's 67%), as far apart as the neutral eyes. The eyes morph from one expression to the next point by point; they blink as the robot does,
-  both squeezing into one line and opening again (now and then twice; the line, after the user, one whole line exactly
-  as long as the open eyes are across, from the left eye's outer edge to the right one's), and glance about at rest; they're happy as
-  the app opens, wink at a new tab, focus looking up and aside while you type the fee or the converter's amount or
-  while the data comes in, are happy when it's saved or done, in glee at a new city or currency, and in the converter
-  unimpressed at nothing typed, skeptical with no rate yet, in awe at a million or more, in glee at a result, scared
-  and rolling round at a swap; happy when you allow something, sad (looking down) when you don't; a tap gets glee, a
-  wink, happy, awe or surprise; left alone 45 seconds they grow sleepy and close to the blink's line (and stop blinking
-  and moving), and wake up surprised.
-- **They nod along to the music** (2.61, as Deco's do, `Beat`): while a page or the converter is on screen and
-  something plays, once the song's beat is found the eyes dip a little on every beat (lowest on the beat, then slowly back
-  up), squash slightly at the bottom, step to one side and back on alternate beats and blink on a beat; music keeps them
-  awake. It needs **Sound levels** allowed (the phone's own sound through the audio visualizer, never the microphone).
-  The page listens only while something plays when Worldly can see what's playing, and whenever it's on screen when it
-  can't. Android scales every few milliseconds of the visualizer's sound to fill its range, so how loud a moment is says
-  nothing; what still shows is the sound's shape. From 20 frames a second Deco's and Worldly's `Beat` keeps how much
-  each band rose against the rest over the last 12 seconds (a hi-hat or a snare counts as much as a kick, and a phone's
-  speaker hardly plays bass), and twice a second finds the tempo where those rises repeat best (60 to 180 BPM, pinned
-  down to a tenth of a BPM) and where its beats fall. A beat clock runs at it, from 68 to 136 BPM (a song at 150 is
-  nodded to at 75), nudged towards each finding; when the hi-hats tick on every half beat as loud as the beats, it tells
-  which is the beat slowly, by where the rises keep coming louder. It nods once the tempo has held for three seconds and
-  the beat has been kept for two and a half more (seven when it only just stands out from other tempos, so talk doesn't
-  set it off), about eight seconds into a song; nods on through a break for four seconds; takes up a new song straight
-  after the last once its tempo has held for three seconds; and stops within a second or so of the music stopping.
-  While Worldly is behind another app the faces hold still and post nothing (2.62, as Deco's), and the page stops
-  listening.
-- **Choices are segmented controls** (`Segmented`): a recessed track, the options side by side with their icons, the
-  chosen one white on a raised pill that slides across to whatever you pick.
+### The app (since 2.20; Nova since 3.0)
+Four tabs, in Nova, the driver display (see "Visual language"):
+- **Tab bar**: black across the bottom with a #333 line along its top (`GlassBar` docked), each tab a line icon over
+  its name in small capitals (`Glyph`); the open tab in ink and Bold, the others grey. On a new tab a light glides
+  along the line from the old tab to the new one (900 ms) and the page rises into place (28 dp, 520 ms). A light
+  **Refresh** pill (ink, black words) floats just above it; it shows what it's doing while it works.
+- **Pages** open with a kicker in small grey capitals (what the page is for) over the page's name in big Bold
+  capitals. **Clocks** (the first): the cities as tiles with their day, UTC offset and time, and the skies' motion.
+  **Rates**: your currencies as lines with their flags and rates, how many rows the widget shows, what they convert
+  to, your bank's fee (kept as you type). **Widgets**: a tile for each widget (tap to add it), and the SBB clock's
+  motion. **Status**: access (each with an Allow button until it's allowed) and live data, each line with a square
+  dot (sage: fine, clay: needs a look).
+- **Capitals where they label or act**: page titles, the headings over each group, buttons (REFRESH, ALLOW), the tab
+  names and the switches' choices are spaced capitals; what you read (descriptions, list lines, notes) stays in
+  sentence case. The clocks keep their day and city as written ("Wednesday", "Mexico City").
+- **The converter** (tap a currency row): a Nova dialog, #111 with a #333 line round it, CONVERTER with the rate under
+  it, the currencies as a switch with their flags, the amount in a well whose line is clay while typing (with a comma
+  between each group of three digits as you type: "1,250,000"; a typed comma counts as the decimal point), the swap
+  as a round button in a 1 px ring, and MARKET and Visa as readouts in a #4D4D4D frame, their figures Bold in ink.
+- **Choices are switches** (`Segmented`), after a car's mode selector: the options side by side in square cells of
+  greys, the chosen one in a lit frame that slides across to whatever you pick (or swipe to), its word in clay.
+- **Buttons and switches tick**: a light tap under the finger as you press a button, tab, tile or row, and a firmer
+  tick as a switch's choice moves. It follows the phone's own touch-feedback setting.
+- **Every animation a touch starts has ended 1.2 s after the finger touched.**
+- Until 3.0 the head of every page and of the converter had a pair of robot eyes that reacted to what was done and
+  nodded along to the music (`Face`, `Groove`); they went with the glass.
 
 ## Widgets (6)
+Since 3.0 the widgets are drawn in Nova (see "Visual language"): flat #111 cards with square corners, #262626 hairlines, round buttons in a 1 px ring, figures in ink, today in the Calendar in the lit frame, no glow or haze. The notes below tell how each widget came to be; where they speak of glass, glows, rounded corners, polished silver or the panels lit in the song's colour, that is the look before 3.0.
+
 
 | Widget | What it is |
 |---|---|
@@ -138,93 +106,35 @@ trading session within 0.08 % of Colombia's official TRM. The daily snapshots us
 off on average, up to 1.2 % on days the market moved. On weekends the market is closed and the rate
 stays at Friday's close.
 
-## Visual language: see-through cards, hazy text, the song's light
-- **Cards, the widgets and the app's alike** (`Stage`), after the glowing card reference: near black, with just a
-  hint of the song's colour towards the right and a faint glow of it there, a faint sheen along the top, and a
-  hairline edge that's light at the top left and fades round (with the glass reflections below). On the widgets the black is a little see-through (84% opaque),
-  so the home screen shows faintly through it; the app's cards (settings, the pickers, the converter) are nearly
-  opaque, and their titles have the lens's colour fringe. The world clocks' flags fade down into their card. Since 2.05 the glass has a fine frost in it (`Stage.grain`), after the crystal logo. The
-  app's room behind its cards is black, all over (since 2.21; before, a near black with two faint, slow washes of the
-  light and the crystal logo's deep space; the old row of chasing lamps along the top went long ago).
-- **Light falls on the cards.** As on the cypher samples, bright things light the card behind them: the Music widget's
-  play button spills a wide, soft glow of its light onto it. The Calendar's today tile sits flat, with no glow (2.03).
-- **Buttons are solid, with a glass rim**, after the Justice store's buttons (without their glow), in the app and on
-  the widgets alike: the main action and what's on (the Music widget's play / pause, the chosen SBB mode, the
-  converter's chosen chip, the FX badge) are a deep shade of the song's colour (the light's main colour, the middle of its three, with near-black text on a bright colour) with white
-  text or symbol; other buttons (the Music widget's previous and next, the Calendar's "+", the converter's swap and
-  the app's other buttons) are near black, their symbols pale. No glow under any of them. The weather bar's icons are
-  solid, a little darker than the line colour. Their edge is a
-  glass rim (`Theme.glassEdge`), not a flat border: light caught by the glass's edge, brightest at the top left,
-  fading almost to nothing across the top middle and the bottom left, and coming back, softer, at the bottom right
-  (measured off the store's "Shop all" button; fuller on the lit buttons). Every control has the same 12 dp corners,
-  on or off.
-- **The settings screen's header was a bar of frosted glass** until 2.20 (now the tab bar is; see "The app"), after the Justice store's header: it floated
-  at the top while the cards scroll under it, and they show through it heavily blurred, under a translucent dark grey
-  with a faint sheen and the same glass rim as the buttons, brighter all round. Since 2.18 it really blurs what scrolls under it on every phone: on Android 12 and up the cards' frame is drawn again through the system's blur (`BackdropFrame`, `RenderEffect`); before that a small blurred picture of it is taken, and if that can't be done the glass is drawn nearly solid rather than showing the cards sharp through it. What's behind is drawn small, blurred and stretched back
-  up, again after every scroll and now and then for the room's drifting light. Only in the app; the widgets can't see
-  what's behind them.
-- **Hairline edges instead of borders.** No card has a solid outline: its edge is a hairline in a fixed warm white
-  (`Stage.EDGE`, the same whatever is playing), light at the top left and fading round the card (`Stage.rim`). Since 2.02
-  it fades to almost nothing on the far side, as clear glass shows its edge only where it catches the light: there's
-  never a line in the song's colour there, only the card itself. The world clocks' skies run to their card's very edge,
-  and the Calendar's events card's ring fades into its own dark the same way (in solid colours, so nothing shows through).
-  Since 2.05 the edge is lit as a pane of crystal lit from two sides (after the crystal logo): icy white round the top
-  left corner (`Stage.ICE`), shorter and warmer round the bottom right (`Stage.WARM`), almost nothing along the straight
-  sides, and a fainter bevel line inside near each lit corner; all in fixed colours. Since 2.06 the whole look follows
-  the crystal logo: the cards are the deep navy of its space, with an icy sheen in their top left, a warm glow inside
-  their bottom right and the bevel's polished slope along the lit edges; (until 2.11 a long, faint blue streak ran along the top
-  from the top left glint; now its horizontal ray is as short as its vertical one); the buttons and input fields are crystal (lighter towards the light, a rim icy at the top
-  left warming to the bottom right, a fainter bevel line inside); hairlines are icy; and the app's room is deep space,
-  with a navy haze, out-of-focus specks and film grain under the song's washes. The app's header shows the icon.
-  The cards keep their rounded-square shape (28 dp on the widgets).
-- **Everything follows the song.** The light is the colour of what's playing (`Ambience`): the album cover's primary
-  colour, or the playing app's own, or Worldly's own light when nothing plays: since 2.21 the frosted ice of the
-  crystal logo and the glass, a cool pale blue (#8FCBFF lit, a deeper cobalt in the haze, icy white at the hottest
-  cores; `Scene.idle`); from 1.89 to 2.20 it was the glowing filaments' orange (#F37613). Every other colour gets its three by the same rule, fitted to that picture (1.91,
-  `Scene(int)`): the hot core is the colour overexposed as a camera sees a bright light (each channel times 1.6,
-  clipped, so it shifts toward its lighter neighbour: orange to yellow, teal to cyan, violet to lavender) with a third
-  of white; the deep haze is the colour with more contrast and a little darker. Text in the light (card titles,
-  "Now playing", the calendar's labels) and lit buttons are in the main colour, the middle of the three. Nothing decorative is fixed any more: the
-  line colour (edges, rules, the weather bar's icons and dividers, section titles) is the song's colour paled towards
-  a warm white, labels ("Market", event times, a song's length; not the world clocks, which stay
-  white) are soft text tinted by it, and the settings screen and the converter are drawn in it too (redrawn when the song changed while
-  they were away). Only the clocks' sun bands keep their own day, golden-hour, blue-hour and night colours, and
-  amber still means "needs attention" on the settings screen.
-- **No colour fringe** (since 1.83, picked in the light lab). The code for it stays (`Lens`, set in `Look`): the
-  red and blue edge a real lens gives a bright light (chromatic aberration) on the progress point,
-  the lit lamps, the record's rim and the line at the sleeve's mouth, straight lines getting only a trace of it.
-- **Light sources in a hazy room.** What gives light (the lamps, the record, the SBB clock's face,
-  the world clocks' sun bands) is drawn as light in a dark, hazy room, not as a brighter picture: bloom, a tight
-  halo, soft edges. The sun bands (day, golden hour, blue hour, night) have a brighter core, their light rising off
-  them into the glass, and a faint red-orange halation above it.
-- **Text has no effects**: no glow and no fringe, on the widgets or in the app; it's just the Futura letters in
-  their colour. The world clocks' day, time and city stay white whatever is playing. Today in the calendar sits
-  on a solid tile in the song's colour, covering its day name and number.
-- **What a camera does to light, kept subtle** (`Optics`), after the glass-on-black references and the filters that
-  make those looks on a real camera:
-  - *Light strikes*: a cross-screen ("star") filter turns a point of light into thin spikes; here four, the
-    horizontal pair a little longer and fading to blue, like a 2-point star or anamorphic streak. Only on true points
-    of light. Since 1.84 only where a card's edge catches the light (the widgets' cards, the app's cards and its glass
-    header), never on anything inside a card. Fairly strong (flares 1.9 in `Look`), in fixed colours, so it never
-    changes colour with the song. Since 2.05 there are two, as on the crystal logo and the mockup: an icy one at the top
-    left corner and a warm one at the bottom right, their two rays pointing into the card running on along its edges. Since 2.18 it follows the crystal video: a small, intense core drawn out along the rim of the top left bend, a little nearer the top, a small icy halo, a short streak along the rim and faint short rays, the rim bright and sharp round it and splitting like a prism (cyan outside, amber inside); the rim is a fine line all round with a faint bevel line inside it, and the glass is neutral and dark (the song's tint much fainter). Since 2.10 only the top left has one, and since 2.15 nothing glows at the bottom right at all (only the faint edge all round); before that the bottom right corner kept just its edge catching the light, in the same icy white (and the buttons' and header's rims, and the cards' inner glow, are that one colour too). Since 2.09 the flare is angled as in the mockup (its diagonal rays a touch smaller since 2.12 and 2.13, still its biggest): the long pair runs along the corner's tangent (as far as the card's picture allows: a widget can't draw past its own edges), a shorter pair crosses it, reaching into the card, and only faint rays run square to the edges.
-  - *Glass reflections*: glass on black reads by what it reflects (white-line lighting; glass reflects most at grazing
-    angles). Every card has a faint band of the room's light slanting across its top right, a second, fainter edge
-    a little inside near the top left (the glass's other face, seen through its thickness), and its top left corner
-    catching the light, with a small strike where it's brightest.
-  - *Haze, bloom and halation*: each strike has a soft, pearly core, the glow a Black Pro-Mist filter scatters round
-    a highlight, and a faint red-orange ring just outside it, the halation film gets round bright points. Since 1.83
-    the glow round lit things is a little stronger (bloom 1.4) and every lit thing (the lamps, the record's rim, the
-    progress line and point, the SBB face, the sun bands) has a faint halation (1.2).
-  - *Fringe*: none (see above).
-- **Labels** are small bold capitals, spaced out, like markings on a piece of equipment.
+## Visual language: Nova, the driver display (since 3.0)
+Worldly, LotoLab, Fuji Remote, SAB Monitor, the trip planner and Deco share one design system, Nova (the
+Nova_Visuals repository): a car's driver display, not any carmaker's.
+- **Black, flat #111 cards, square.** No glass, no glow, no gradients, no colour fringe: things read by 1 px lines.
+  Hairlines between rows are #262626, a button's or a well's line #333, a readout's frame or a round button's ring
+  #4D4D4D. On the widgets too (`Stage`): every widget is a flat #111 card with square corners (the launcher rounds
+  them where it must), and the world clocks' skies are separated by black.
+- **Greys and one warm accent.** Text runs from ink (#F2F2F2: titles, values) through soft (#B2B2B2), label grey
+  (#8F8F8F) and the quietest tick grey (#737373). Clay (#C18B68) marks what's chosen, live or needs a look; sage
+  (#AAA58C) means "fine", always with words or a shape beside it.
+- **The song's light stays on the music.** The Sound widget's lights and the record keep the playing song's colour
+  (`Ambience`, `Scene`; clay when nothing plays), and the Sound, Music and Calendar widgets' few lit words follow it.
+  The app's screens are always in clay (until 3.0 they were redrawn in the song's colour).
+- **Buttons**: the main action filled in ink with black words; quiet ones black with a #333 line; round ones (the
+  Music widget's play, pause and skips, the Calendar's "+", the converter's swap) in a 1 px ring, play filled in ink.
+- **Figures** are Futura 100 Bold, tabular, a touch tighter (−0.02em), in ink: the clock tiles' times, the converter's
+  results, the Calendar's day. Labels are small capitals spaced +0.08em; section headings 13, Bold, spaced +0.1em.
+- **The Rates widget's mood** is an arrow in a 1 px ring: down in sage when the rate fell since the last day kept, a
+  level line when it held, up in clay when it rose (until 3.0 the robot's eyes, glad or sad).
+- **Motion**: Nova's ease (quick out of the gate, landing softly), and nothing longer than 1.2 s from the touch. The
+  widgets' own motion (the SBB clock's hands, the skies, the Sound widget's lights) is what they show, not decoration.
 
-The type is Futura 100 (`assets/fonts`): Text Medium, the cut made for small sizes, for text and numbers (the world
-clocks' times too, in the calendar's weight), and Bold for titles. The app's name (WORLDLY) and the calendar's month
-are in capitals. It replaced Carbon+ in 1.85; every size was tuned for Carbon+, so text is
-drawn at Carbon+'s capital height (`Theme.FONT_SCALE`, and `TextBmp` lays text out by its capitals). Colours and the glass,
-well and lit looks live in `Theme.java`; the settings screen, the converter and the widgets all read
-from there, so one edit restyles everything.
+The type is Futura 100 (`assets/fonts`): Text Medium, the cut made for small sizes, for text and numbers, and Bold
+for titles, labels and figures. It replaced Carbon+ in 1.85; every size was tuned for Carbon+, so text is drawn at
+Carbon+'s capital height (`Theme.FONT_SCALE`, and `TextBmp` lays text out by its capitals). Colours, cards, wells,
+buttons and haptics live in `Theme.java`; the settings screen, the converter and the widgets all read from there.
+
+From 1.8x to 2.62 Worldly had its own look: see-through cards of crystal lit in the song's colour, with glass rims,
+light strikes, haze and halation (`Optics`, `Lens` and `Look` keep their names; the effects they drew are gone).
 
 ## How it updates
 - Clocks and day/night: redrawn every minute with an exact alarm.
@@ -241,17 +151,15 @@ from there, so one edit restyles everything.
 ## Code map (`app/src/main/java/app/currencyexchange/widget/`)
 `Renderer` draws everything onto one bitmap; `Trend` sets the rate history's window (no longer drawn since 2.01); `Fetcher` does all network calls; `Store` holds settings
 and cache; `SunCalc` offline sun times; `WidgetProvider` + `RefreshJobService` handle updates;
-`MainActivity` is the app (its four tabs; `Segmented` its choices, `Glyph` its icons, `Face` the eyes at the top, `Groove`
-its ears for the eyes' nodding and `Beat` the beat they nod to); `Util`, `Net`, `Flags` are helpers.
+`MainActivity` is the app (its four tabs; `Segmented` its switches, `Glyph` its icons); `Util`, `Net`, `Flags` are helpers.
 Sound widget: `NowPlaying` reads the playing media session (through `MediaListener`, the notification listener),
 `SoundWave` gives the sound's levels (audio visualizer, or made-up levels that move like music), `SoundLights` is the
 wall of lamps (`Airstream` its motion when nothing plays), `SoundRecord` the LP, `SoundPicture` lays out one widget's picture, `Scene` and `Colours` give its
 light, and `SoundWidgetProvider` + `LiveService` send the frames. Music widget: `PlayerPicture` and
 `PlayerWidgetProvider` (controls drawn by `SoundControls`), updated by `MediaListener`. `Words` writes what's playing
-for both; `Stage` the card every widget and the app sits on, `Look` how strong each
-effect is, `Ambience` the light they share, `Glow` the colours its text is drawn in, `Lens` the colour fringe on the
-brightest things, `Optics` the light strikes, glass reflections and halation, and `GlassBar` the app's
-frosted tab bar.
+for both; `Stage` the flat card every widget and the app sits on, `Ambience` the song's light the Sound widget
+shares, `Glow` the colours its text is drawn in, `Theme` Nova's colours, cards, buttons and haptics, and `GlassBar`
+the app's tab bar with its gliding light (`Look`, `Lens` and `Optics` are what's left of the glass look's effects).
 Layout units are the 750-wide grid of the original preset.
 
 Layout note: the Calendar and Currency widgets are native views with weighted rows/columns (text drawn as small pictures in the app's font), so they follow the widget's real width and height; only flags, the Visa logo and clock backgrounds are small bitmaps.

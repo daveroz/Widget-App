@@ -56,7 +56,6 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        groove = new Groove(this);
         row = Math.max(0, Math.min(Store.count(this) - 1,
                 getIntent().getIntExtra(EXTRA_ROW, Store.sp(this).getInt("convRow", 0))));
         reverse = Store.sp(this).getBoolean("convRev", false);
@@ -72,8 +71,6 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        face.setRunning(true);
-        groove.start();
         final Context app = getApplicationContext();
         new Thread(() -> {
             if (!Fetcher.refreshMarket(app, false)) return;
@@ -87,8 +84,6 @@ public class ConverterActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        face.setRunning(false); // nothing ticks while Worldly is behind another app (2.62)
-        groove.stop();
         Store.sp(this).edit().putString("convAmt", amount.getText().toString())
                 .putInt("convRow", row).putBoolean("convRev", reverse).apply();
     }
@@ -100,27 +95,16 @@ public class ConverterActivity extends Activity {
         card.setBackground(room());
         card.setPadding(dp(18), dp(18), dp(18), dp(18));
 
-        // its head, as the app's pages (2.23): since 2.45 a face in its glass ring that reacts to what's done (it thinks
-        // while you type, smiles at the result), CONVERTER, and the rate under it
-        LinearLayout head = hbox();
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Theme.disc(this));
-        face = new Face(this);
-        face.setBeat(groove.beat()); // it nods along to what's playing (2.61)
-        // the eyes' view the whole circle (2.49: their size is set against it, Face.HEAD_TO_CIRCLE)
-        badge.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        badge.setForeground(Theme.ring(this));
-        head.addView(badge, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        LinearLayout words = vbox();
-        words.setPadding(dp(12), 0, 0, 0);
-        TextView title = text("CONVERTER", 18, Theme.uiBold(this), Theme.TEXT);
-        title.setLetterSpacing(0.08f);
-        words.addView(title);
-        rateLine = text("", 12, Theme.uiMedium(this), Theme.MUTED);
-        rateLine.setPadding(0, dp(1), 0, 0);
-        words.addView(rateLine);
-        head.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // its head, as Nova's dialogs: CONVERTER (22, Bold capitals), and the rate under it in the label grey
+        LinearLayout head = vbox();
+        TextView title = text("CONVERTER", 22 / Theme.FONT_SCALE, Theme.uiBold(this), Theme.TEXT);
+        title.setLetterSpacing(0.02f);
+        title.setIncludeFontPadding(false);
+        head.addView(title);
+        rateLine = text("", 12 / Theme.FONT_SCALE, Theme.uiMedium(this), Theme.MUTED);
+        rateLine.setFontFeatureSettings("tnum");
+        rateLine.setPadding(0, dp(8), 0, 0);
+        head.addView(rateLine);
         card.addView(head);
 
         // the configured currencies, as the app's segmented control: a flag and a code each, the chosen one raised
@@ -135,19 +119,18 @@ public class ConverterActivity extends Activity {
             chips = new Segmented(this, codes, flags, row, i -> {
                 row = i;
                 refreshPair();
-                face.flash("wink", 1000);
             });
             card.addView(chips, matchWrap(18));
         }
 
-        // amount: flag + code of the currency typed in, then the number, in a well lit in the light while typing
+        // amount: flag + code of the currency typed in, then the number, in a well whose line is clay while typing
         amountBox = hbox();
         amountBox.setGravity(Gravity.CENTER_VERTICAL);
         amountBox.setPadding(dp(16), dp(10), dp(16), dp(10));
-        amountBox.setBackground(Theme.well(this, 16, true));
+        amountBox.setBackground(Theme.well(this, 0, true));
         inFlag = new ImageView(this);
         amountBox.addView(inFlag, new LinearLayout.LayoutParams(dp(30), dp(30)));
-        inCode = text("", 15, Theme.uiBold(this), Theme.TEXT);
+        inCode = text("", 15, Theme.uiBold(this), Theme.TEXT_SOFT);
         inCode.setLetterSpacing(0.08f);
         inCode.setPadding(dp(10), 0, dp(8), 0);
         amountBox.addView(inCode);
@@ -160,7 +143,9 @@ public class ConverterActivity extends Activity {
         amount.setSingleLine(true);
         amount.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         amount.setTextSize(30);
-        amount.setTypeface(Theme.uiMedium(this));
+        amount.setTypeface(Theme.uiBold(this)); // a figure: Bold, tabular, a touch tighter
+        amount.setFontFeatureSettings("tnum");
+        amount.setLetterSpacing(-0.02f);
         amount.setTextColor(Theme.TEXT);
         amount.setHint("0");
         amount.setHintTextColor(Theme.DIM);
@@ -210,11 +195,6 @@ public class ConverterActivity extends Activity {
                     amount.setSelection(Math.max(0, Math.min(at, s.length()))); // never past the end of what's there
                 }
                 refreshValues();
-                // the face thinks while you type, then reacts to the result once you stop
-                face.touch();
-                face.show("thinking");
-                ui.removeCallbacks(react);
-                ui.postDelayed(react, 700);
             }
         });
         amount.setOnEditorActionListener((v, id, ev) -> {
@@ -224,18 +204,18 @@ public class ConverterActivity extends Activity {
         amountBox.addView(amount, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         card.addView(amountBox, matchWrap(14));
 
-        // swap direction: the app's icon disc, its arrows in white
+        // swap direction: a round button in a 1 dp #4D4D4D ring, its arrows in ink
         FrameLayout swap = new FrameLayout(this);
-        swap.setBackground(Theme.disc(this));
+        swap.setBackground(Theme.pressable(Theme.iconButton(this, false), Theme.iconButton(this, true)));
         ImageView arrows = new ImageView(this);
-        arrows.setImageDrawable(new Glyph(Glyph.SWAP, Theme.TEXT, false, 1.7f));
+        arrows.setImageDrawable(new Glyph(Glyph.SWAP, Theme.TEXT, false, 1.5f));
         swap.addView(arrows, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
         swap.setContentDescription("Swap direction");
         swap.setClickable(true);
         swap.setOnClickListener(v -> {
+            Theme.feel(v, Theme.TAP);
             reverse = !reverse;
             refreshPair();
-            face.flash("dizzy", 900);
         });
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(40), dp(40));
         sl.gravity = Gravity.CENTER_HORIZONTAL;
@@ -243,21 +223,17 @@ public class ConverterActivity extends Activity {
         sl.bottomMargin = dp(10);
         card.addView(swap, sl);
 
-        // results: market and Visa, as lines of the app's list cards, their figures in polished silver
+        // results: market and Visa, readouts in a 1 dp #4D4D4D frame as on the display, a hairline between them
         LinearLayout res = vbox();
-        GradientDrawable well = new GradientDrawable();
-        well.setColor(0xFF10131A);
-        well.setCornerRadius(dp(16));
-        well.setStroke(Math.max(1, dp(1)), Scene.alpha(Stage.ICE, 0.05f));
-        res.setBackground(well);
-        res.setPadding(dp(16), dp(4), dp(16), dp(4));
-        TextView mktLbl = text("MARKET", 11.5f, Theme.uiBold(this), Theme.MUTED);
-        mktLbl.setLetterSpacing(0.2f);
+        res.setBackground(Theme.box(this, 0, Theme.RING, 0));
+        res.setPadding(dp(16), 0, dp(16), 0);
+        TextView mktLbl = text("MARKET", 12 / Theme.FONT_SCALE, Theme.uiMedium(this), Theme.MUTED);
+        mktLbl.setLetterSpacing(0.08f);
         mktVal = chrome(26);
         mktCode = text("", 13, Theme.uiBold(this), Theme.MUTED);
         res.addView(resultRow(mktLbl, mktVal, mktCode));
         View div = new View(this);
-        div.setBackgroundColor(Scene.alpha(Stage.ICE, 0.07f));
+        div.setBackgroundColor(Theme.hairline());
         res.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
         ImageView visa = new ImageView(this);
         visa.setImageBitmap(CurrencyView.visaLogo(this));
@@ -269,19 +245,19 @@ public class ConverterActivity extends Activity {
         res.addView(resultRow(visa, visaVal, visaCode));
         card.addView(res, matchWrap(0));
 
-        note = text("", 12, Theme.uiMedium(this), Theme.DIM);
-        note.setPadding(dp(4), dp(10), dp(4), 0);
+        note = text("", 12, Theme.uiMedium(this), Theme.MUTED);
+        note.setPadding(0, dp(10), 0, 0);
         note.setVisibility(View.GONE);
         card.addView(note);
         return card;
     }
 
     /**
-     * The card floats over the home screen, so it brings its own light: the widgets' black panel, nearly opaque so the
-     * numbers read over any wallpaper: the app's card (see {@link Stage}), with the app's corners (2.23).
+     * The card floats over the home screen: Nova's dialog, #111 nearly opaque so the numbers read over any wallpaper,
+     * square, a 1 dp #333 line round it.
      */
     private Drawable room() {
-        return Theme.card(this, 22, 0xF7010203);
+        return Theme.card(this, 0, 0xF7000000);
     }
 
     private LinearLayout resultRow(View label, TextView value, TextView code) {
@@ -299,12 +275,13 @@ public class ConverterActivity extends Activity {
         return r;
     }
 
-    /** Big figures in polished metal, as the app's ({@link Theme.Chrome}). */
+    /** Big figures: ink, Bold, tabular, a touch tighter, as the app's ({@link Theme.Chrome}). */
     private TextView chrome(float sp) {
         TextView t = new Theme.Chrome(this);
         t.setTextSize(sp);
-        t.setTypeface(Theme.uiMedium(this));
-        t.setTextColor(0xFFFFFFFF);
+        t.setTypeface(Theme.uiBold(this));
+        t.setTextColor(Theme.TEXT);
+        t.setLetterSpacing(-0.02f);
         t.setIncludeFontPadding(false);
         t.setMaxLines(1);
         return t;
@@ -350,30 +327,10 @@ public class ConverterActivity extends Activity {
     /** While the amount is being regrouped (its own change, not the user's). */
     private boolean formatting;
 
-    /** The face at the top (2.45). */
-    private Face face;
-    /** Its ears (2.61): it nods along to what's playing while the converter is open. */
-    private Groove groove;
-    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
-
-    /**
-     * The face's answer once typing stops (2.45): nothing typed, a straight face; no rate yet, confused; a fortune (a
-     * million or more), the crown; otherwise excited, and then back to its smile.
-     */
-    private final Runnable react = () -> {
-        if (face == null) return;
-        double amt = Util.parseAmount(amount.getText().toString());
-        double market = Store.rate(this, from(row), to());
-        double out = convert(amt, market);
-        if (!(amt > 0)) face.flash("poker", 1600);
-        else if (Double.isNaN(market) || Double.isNaN(out)) face.flash("confused", 2200);
-        else if (out >= 1_000_000) face.flash("rich", 2400);
-        else face.flash("excited", 1600);
-    };
-
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-        if (face != null && ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) face.touch(); // it wakes up
+        // when the finger touched: every animation it starts has ended 1.2 s after it (Theme.SETTLED)
+        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) Theme.touchedAt = ev.getEventTime();
         return super.dispatchTouchEvent(ev);
     }
 

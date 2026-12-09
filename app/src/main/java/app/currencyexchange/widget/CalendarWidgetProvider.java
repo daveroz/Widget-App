@@ -165,8 +165,8 @@ public class CalendarWidgetProvider extends AppWidgetProvider {
         int white = Theme.TEXT, soft = Theme.TEXT_SOFT, muted = Theme.MUTED, label = scene.label;
         // the day's number, cropped to its digits, its view as tall as from the top of the month's capitals to the
         // bottom of the line under it (the layouts place it there)
-        // in polished silver, as the app's big figures (2.23)
-        rv.setImageViewBitmap(R.id.cal_day, TextBmp.chrome(tf, 48 * 2.5f, String.valueOf(today.getDayOfMonth())));
+        // a figure, as the app's: Bold, in ink
+        rv.setImageViewBitmap(R.id.cal_day, TextBmp.chrome(Theme.uiBold(ctx), 48 * 2.5f, String.valueOf(today.getDayOfMonth())));
         rv.setImageViewBitmap(R.id.btn_add, addButton(scene));
         t(rv, tf, R.id.cal_month, today.format(java.time.format.DateTimeFormatter.ofPattern("MMMM", loc)).toUpperCase(loc), white, 16, 0.82f, false);
         int week = today.get(java.time.temporal.WeekFields.of(java.time.DayOfWeek.SUNDAY, 1).weekOfYear());
@@ -266,26 +266,16 @@ public class CalendarWidgetProvider extends AppWidgetProvider {
         return rv;
     }
 
-    /** The "+": a round icon button, as on the icon reference: a dark solid circle with a pale plus. */
+    /** The "+": a round button as Nova's, black in a 1 dp #4D4D4D ring, its "+" in ink. */
     private static android.graphics.Bitmap addButton(Scene scene) {
         float px = 3f;
         int s = Math.round(44 * px);
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c = new android.graphics.Canvas(b);
-        // as the app's icon discs (2.23, the Widgets tab's): a dark glass disc with a faint icy line round it, the app's
-        // line "+" in white; the disc fills its box, so its edges line up with the day number's top and the week row's
-        // and the card's right edge
-        float r = s / 2f - 0.5f;
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        p.setShader(Theme.crystal(new android.graphics.RectF(0, 0, s, s), 0xFF1E222A));
-        c.drawCircle(s / 2f, s / 2f, r, p);
-        p.setShader(null);
-        p.setStyle(android.graphics.Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1f, 0.8f * px));
-        p.setColor(Scene.alpha(Stage.ICE, 0.12f));
-        c.drawCircle(s / 2f, s / 2f, r - 0.4f * px, p);
-        Glyph plus = new Glyph(Glyph.PLUS, Theme.TEXT, false, 1.8f);
-        int half = Math.round(11 * px);
+        // the disc fills its box, so its edges line up with the day number's top, the week row's and the card's right edge
+        Theme.glassCircle(c, s / 2f, s / 2f, s / 2f, px, Theme.BG, Theme.RING, Theme.DARK_RIM);
+        Glyph plus = new Glyph(Glyph.PLUS, Theme.TEXT, false, 1.5f);
+        int half = Math.round(10 * px);
         plus.setBounds(s / 2 - half, s / 2 - half, s / 2 + half, s / 2 + half);
         plus.draw(c);
         return b;

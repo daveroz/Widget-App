@@ -104,7 +104,7 @@ final class CurrencyView {
             rv.setImageViewBitmap(id(ctx, "mkt_lbl_" + i), marketLbl);
             rv.setImageViewBitmap(id(ctx, "mkt_val_" + i), tight(reg, HEADER_SP, Util.fmt0(market), white));
             int mv = id(ctx, "mood_" + i);
-            if (mv != 0) rv.setImageViewBitmap(mv, mood(ctx, mood(hist, from, market) <= 0)); // happy when the rate fell or held (2.40)
+            if (mv != 0) rv.setImageViewBitmap(mv, mood(ctx, mood(hist, from, market))); // which way the rate went (3.0)
             rv.setImageViewBitmap(id(ctx, "visa_logo_" + i), visaLogo);
             double visa = Util.alignToMarket(Store.visa(ctx, from, to), market);
             int vv = id(ctx, "visa_val_" + i);
@@ -144,34 +144,52 @@ final class CurrencyView {
     }
 
     /**
-     * The mood as a picture (2.49, after the user): the app's robot eyes in a ring, in glee when the rate fell or held
-     * and sad, looking down, when it rose; the ring as big as the row's flags (28 dp across, in its 38 dp place), its
-     * line the crowned face's before (1.7 dp), the eyes against it as the app's face has them (Face.HEAD_TO_CIRCLE,
-     * LIFT), with no glow.
+     * The mood as a picture (3.0, Nova; until then the app's robot eyes, glad or sad): an arrow in a 1 dp #4D4D4D ring
+     * as big as the row's flags (28 dp across, in its 38 dp place), pointing the way the rate went since the last day
+     * kept ({@link #mood(JSONObject, String, double)}): down in sage when it fell (good for whoever converts), a level
+     * line in sage when it held, up in clay when it rose. Square ends, as Nova's lines.
      */
-    static Bitmap mood(Context ctx, boolean up) {
-        String key = "mood|" + up;
+    static Bitmap mood(Context ctx, int way) {
+        String key = "mood|" + Integer.signum(way);
         Bitmap hit = PICS.get(key);
         if (hit != null) return hit;
         int s = 120;
+        float unit = s / MOOD_DP; // pixels a dp
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        float line = MOOD_LINE_DP / MOOD_DP * s, outer = FLAG_DP / MOOD_DP * s;
+        float line = MOOD_LINE_DP * unit, outer = FLAG_DP * unit, mid = s / 2f;
         Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(line);
-        ring.setColor(0xFFF5F4FA);
-        c.drawCircle(s / 2f, s / 2f, (outer - line) / 2f, ring);
-        Paint eyes = new Paint(Paint.ANTI_ALIAS_FLAG);
-        eyes.setColor(0xFFF5F4FA);
-        // the eyes against the circle as the app's face has them
-        Face.drawEyes(ctx, c, up ? "glee" : "saddown", s / 2f, s / 2f, Face.HEAD_TO_CIRCLE * outer, Face.LIFT, eyes);
+        ring.setColor(Theme.RING);
+        c.drawCircle(mid, mid, (outer - line) / 2f, ring);
+        Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mark.setStyle(Paint.Style.STROKE);
+        mark.setStrokeWidth(1.5f * unit);
+        mark.setStrokeCap(Paint.Cap.SQUARE);
+        mark.setStrokeJoin(Paint.Join.MITER);
+        mark.setColor(way > 0 ? Theme.CLAY : Theme.SAGE);
+        float half = 5.5f * unit, head = 3.5f * unit;
+        android.graphics.Path p = new android.graphics.Path();
+        if (way == 0) { // held: a level line
+            p.moveTo(mid - half, mid);
+            p.lineTo(mid + half, mid);
+        } else {
+            float tip = way > 0 ? mid - half : mid + half, tail = way > 0 ? mid + half : mid - half;
+            float back = way > 0 ? head : -head; // the head's arms go back from the tip
+            p.moveTo(mid, tail);
+            p.lineTo(mid, tip);
+            p.moveTo(mid - head, tip + back);
+            p.lineTo(mid, tip);
+            p.lineTo(mid + head, tip + back);
+        }
+        c.drawPath(p, mark);
         PICS.put(key, out);
         return out;
     }
 
     /** The mood's place, a flag's size and the ring's line (dp), as the layouts have them. */
-    static final float MOOD_DP = 38f, FLAG_DP = 28f, MOOD_LINE_DP = 1.69f;
+    static final float MOOD_DP = 38f, FLAG_DP = 28f, MOOD_LINE_DP = 1f;
 
     // ------------------------------------------------------------------ bitmaps
 
@@ -265,8 +283,8 @@ final class CurrencyView {
         Bitmap out = Bitmap.createBitmap(130, 64, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0xFF3A3A40);
-        c.drawRoundRect(new RectF(0, 0, 130, 64), 9, 9, p);
+        p.setColor(0xFF262626); // a square chip, as Nova's marks (rounded and lighter until 3.0)
+        c.drawRect(new RectF(0, 0, 130, 64), p);
         android.graphics.drawable.Drawable mark = ctx.getDrawable(R.drawable.visa_mark);
         if (mark != null) {
             mark = mark.mutate();

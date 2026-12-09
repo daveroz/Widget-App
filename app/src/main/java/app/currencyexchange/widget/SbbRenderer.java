@@ -1,7 +1,6 @@
 package app.currencyexchange.widget;
 
 import android.graphics.Bitmap;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -20,10 +19,9 @@ import java.time.ZonedDateTime;
  * + 12 tail. Second hand red rgb(235,0,0): 1.4 stick from 16.5 behind the centre to 26 ahead, disc of
  * 10.5 diameter centred 31.2 from the centre. Motion comes from {@link SbbClock}.
  *
- * The clock sits on the card every widget shares ({@link Stage#fill}, {@link Stage#rim}), in the light of what's
- * playing ({@link Ambience}). The face is lit from within, like a station clock at night: its light
- * blooms out into the haze, a tight bright halo at its rim and a wide, soft bloom in the light's colour. The clock
- * itself keeps SBB's own black, white and red.
+ * The clock sits on the flat #111 card every widget shares ({@link Stage#fill}), with no glow round it (Nova; until
+ * 3.0 the face was lit from within and bloomed into the song's light). The clock itself keeps SBB's own black, white
+ * and red.
  */
 final class SbbRenderer {
     private SbbRenderer() {}
@@ -32,7 +30,7 @@ final class SbbRenderer {
 
     private static Bitmap face;
     private static int faceSize;
-    /** The clock on its panel: the stage every widget sits on, lit by the shared light, with the face glowing in it. */
+    /** The clock on its panel: the card every widget sits on, with the face on it. */
     private static Bitmap lit;
     private static String litKey = "";
     /** The face's size, as a share of the panel. */
@@ -47,22 +45,8 @@ final class SbbRenderer {
         RectF box = new RectF(0, 0, n, n);
         float[] corners = Stage.round(corner);
         Stage.fill(c, box, corners, scene, px, 0f, null);
-        // the face, lit from within: a wide, soft bloom of the light around it and a tight bright halo at its rim
+        // the face on the card, plain: Nova has no glow (until 3.0 it was lit from within, blooming into the haze)
         int f = Math.round(n * FACE);
-        float r = f / 2f * (52.5f / 56f);
-        Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Look look = Look.get();
-        glow.setColor(Scene.alpha(scene.deep, 0.55f * look.bloom));
-        glow.setMaskFilter(new BlurMaskFilter(n * 0.08f * (float) Math.sqrt(look.haze), BlurMaskFilter.Blur.OUTER));
-        c.drawCircle(n / 2f, n / 2f, r, glow); // spreading with the haze
-        if (look.halationGlow() > 0f) { // halation: a red-orange glow just past its bright rim
-            glow.setColor(Scene.alpha(Optics.HALATION, Math.min(1f, 0.32f * look.halationGlow())));
-            glow.setMaskFilter(new BlurMaskFilter(n * 0.03f, BlurMaskFilter.Blur.OUTER));
-            c.drawCircle(n / 2f, n / 2f, r, glow);
-        }
-        glow.setColor(Scene.alpha(Scene.mix(scene.hot, 0xFFFFFFFF, 0.5f), 0.75f));
-        glow.setMaskFilter(new BlurMaskFilter(n * 0.018f, BlurMaskFilter.Blur.OUTER));
-        c.drawCircle(n / 2f, n / 2f, r, glow);
         c.drawBitmap(face(f), (n - f) / 2f, (n - f) / 2f, null);
         c.restore();
         Stage.rim(c, box, corners, px);
