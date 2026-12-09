@@ -47,7 +47,7 @@ final class SoundControls {
         float cx = s / 2f, r = cx - 2 * PX;
         Theme.glassCircle(c, cx, cx, r, 1.2f * PX, Theme.litFill(scene), Theme.litEdge(scene), Theme.LIT_RIM);
         // the app's icons (2.23): filled, as the open tab's, with softened corners
-        Glyph g = new Glyph(playing ? Glyph.PAUSE : Glyph.PLAY, Theme.onLit(Theme.litFill(scene)), true, 1.8f);
+        Glyph g = new Glyph(playing ? Glyph.PAUSE : Glyph.PLAY, Theme.onLit(Theme.litFill(scene)), true, 2f);
         int half = Math.round(r * 0.5f), nudge = playing ? 0 : Math.round(r * 0.04f);
         g.setBounds(Math.round(cx) - half + nudge, Math.round(cx) - half, Math.round(cx) + half + nudge, Math.round(cx) + half);
         g.draw(c);
@@ -69,7 +69,7 @@ final class SoundControls {
         float cx = s / 2f;
         Theme.glassCircle(c, cx, cx, cx - 3 * PX, 1.2f * PX, Theme.darkFill(scene), Theme.darkEdge(scene), Theme.DARK_RIM);
         // the app's line icons (2.23): a triangle and a bar with round ends, in white
-        Glyph g = new Glyph(next ? Glyph.NEXT : Glyph.PREV, Theme.TEXT, false, 1.7f);
+        Glyph g = new Glyph(next ? Glyph.NEXT : Glyph.PREV, Theme.TEXT, false, 1.5f);
         int half = Math.round(s * 0.21f);
         g.setBounds(Math.round(cx) - half, Math.round(cx) - half, Math.round(cx) + half, Math.round(cx) + half);
         g.draw(c);

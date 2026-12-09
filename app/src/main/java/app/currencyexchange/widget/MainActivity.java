@@ -288,7 +288,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             boolean on = i == t;
             pages[i].setVisibility(on ? View.VISIBLE : View.GONE);
-            tabIcon[i].setImageDrawable(new Glyph(TAB_GLYPHS[i], on ? Theme.ON : Theme.OFF, false, on ? 2f : 1.5f));
+            tabIcon[i].setImageDrawable(new Glyph(TAB_GLYPHS[i], on ? Theme.ON : Theme.OFF, on, on ? 2f : 1.5f));
             tabWord[i].setTextColor(on ? Theme.ON : Theme.OFF);
             tabWord[i].setTypeface(on ? Theme.uiBold(this) : Theme.uiMedium(this));
         }

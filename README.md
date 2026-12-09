@@ -151,7 +151,9 @@ light strikes, haze and halation (`Optics`, `Lens` and `Look` keep their names; 
 ## Code map (`app/src/main/java/app/currencyexchange/widget/`)
 `Renderer` draws everything onto one bitmap; `Trend` sets the rate history's window (no longer drawn since 2.01); `Fetcher` does all network calls; `Store` holds settings
 and cache; `SunCalc` offline sun times; `WidgetProvider` + `RefreshJobService` handle updates;
-`MainActivity` is the app (its four tabs; `Segmented` its switches, `Glyph` its icons); `Util`, `Net`, `Flags` are helpers.
+`MainActivity` is the app (its four tabs; `Segmented` its switches, `Glyph` its icons: Nova 2's set, drawn from the
+`Nova_Visuals` repository's `icons/icons.js` path data, 1.5 units with square ends, the open tab in 2 with solid parts
+filled); `Util`, `Net`, `Flags` are helpers.
 Sound widget: `NowPlaying` reads the playing media session (through `MediaListener`, the notification listener),
 `SoundWave` gives the sound's levels (audio visualizer, or made-up levels that move like music), `SoundLights` is the
 wall of lamps (`Airstream` its motion when nothing plays), `SoundRecord` the LP, `SoundPicture` lays out one widget's picture, `Scene` and `Colours` give its
