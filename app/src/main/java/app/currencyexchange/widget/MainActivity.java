@@ -480,14 +480,13 @@ public class MainActivity extends Activity {
         LinearLayout row = null;
         for (int i = 0; i < all.length; i++) {
             final Class<?> provider = (Class<?>) all[i][3];
-            boolean wide = i == all.length - 1 && all.length % 2 == 1;
             if (i % 2 == 0) {
                 row = hbox();
                 col.addView(row, matchWrap(i == 0 ? 0 : 10));
             }
             LinearLayout t = tile(false);
             t.setGravity(Gravity.START);
-            t.setPadding(dp(16), dp(16), dp(16), dp(16));
+            t.setPadding(dp(16), dp(14), dp(16), dp(14));
             LinearLayout top = hbox();
             FrameLayout disc = new FrameLayout(this);
             disc.setBackground(Theme.disc(this));
@@ -500,7 +499,7 @@ public class MainActivity extends Activity {
             plus.setImageDrawable(new Glyph(Glyph.PLUS, Theme.OFF, false, 1.5f));
             top.addView(plus, new LinearLayout.LayoutParams(dp(20), dp(20)));
             t.addView(top, matchWrap(0));
-            t.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+            t.addView(new View(this), new LinearLayout.LayoutParams(1, dp(12), 1f)); // a short gap; a taller neighbour's room goes here
             TextView name = text((String) all[i][0], 16, Theme.uiBold(this), Theme.TEXT);
             t.addView(name);
             TextView d = text((String) all[i][1], 12.5f, Theme.uiMedium(this), Theme.MUTED);
@@ -511,7 +510,8 @@ public class MainActivity extends Activity {
                 Theme.feel(v, Theme.TAP);
                 pin(provider);
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(wide ? 128 : 150), 1f);
+            // as tall as what's in it (3.2; 150 dp until then), and as tall as the other in its row
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             lp.leftMargin = i % 2 == 0 ? 0 : dp(10);
             row.addView(t, lp);
         }
@@ -824,12 +824,12 @@ public class MainActivity extends Activity {
             }
             LinearLayout t = tile(false);
             t.setGravity(Gravity.START);
-            t.setPadding(dp(18), dp(18), dp(18), dp(16));
+            t.setPadding(dp(16), dp(14), dp(16), dp(12));
             cityName[i] = text("", 17, Theme.uiMedium(this), Theme.TEXT);
             cityName[i].setSingleLine(true);
             cityName[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.addView(cityName[i]);
-            t.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+            t.addView(new View(this), new LinearLayout.LayoutParams(1, dp(8), 1f)); // a short gap; a taller neighbour's room goes here
             cityWhen[i] = text("", 12.5f, Theme.uiMedium(this), Theme.MUTED);
             t.addView(cityWhen[i]);
             cityTime[i] = chrome("", 38);
@@ -839,7 +839,8 @@ public class MainActivity extends Activity {
                 Theme.feel(v, Theme.TAP);
                 pickCity(slot);
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(150), 1f);
+            // as tall as what's in it (3.2; 150 dp until then), and as tall as the other in its row
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             lp.leftMargin = i % 2 == 0 ? 0 : dp(10);
             row.addView(t, lp);
         }

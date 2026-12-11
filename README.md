@@ -48,7 +48,7 @@ Four tabs, in Nova, the driver display (see "Visual language"):
   capitals. **Clocks** (the first): the cities as tiles with their day, UTC offset and time, and the skies' motion.
   **Rates**: your currencies as lines with their flags and rates, how many rows the widget shows, what they convert
   to, your bank's fee (kept as you type). **Widgets**: a tile for each widget (tap to add it), and the SBB clock's
-  motion. **Status**: access (each with an Allow button until it's allowed) and live data, each line with a square
+  motion. The clock and widget tiles are only as tall as what's in them, about 116 dp (150 dp until 3.2). **Status**: access (each with an Allow button until it's allowed) and live data, each line with a square
   dot (sage: fine, clay: needs a look).
 - **Capitals where they label or act**: page titles, the headings over each group, buttons (REFRESH, ALLOW), the tab
   names and the switches' choices are spaced capitals; what you read (descriptions, list lines, notes) stays in
